@@ -29,3 +29,5 @@
 .incremental-distribution-note svg{flex:none;margin-top:3px}
 @media(prefers-reduced-motion:no-preference){.incremental-banner-slide:not([hidden]){animation:incremental-reveal .3s ease-out}@keyframes incremental-reveal{from{opacity:.3;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}
 @media(max-width:620px){.incremental-banner-slide{grid-template-columns:1fr;gap:18px}.incremental-banner-slide>img{display:none}.incremental-software{grid-template-columns:1fr;padding:20px}.incremental-software>.button{width:100%}.incremental-platforms .button{flex:1 1 auto}.incremental-banner-links{align-items:stretch;flex-direction:column}}
+.incremental-platform-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0}.incremental-platform-actions .button{white-space:normal;text-align:center;justify-content:center}
+@media(max-width:620px){.incremental-platform-actions{width:100%}.incremental-platform-actions .button{flex:1 1 150px}}
