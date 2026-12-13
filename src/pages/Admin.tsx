@@ -3,26 +3,36 @@ import { Check, LogOut, Pencil, Plus, Save, ShieldCheck, Trash2, X } from 'lucid
 import { getProjects, saveProjects, useProjects } from '../data/projectStore';
 import type { Project, ProjectStatus } from '../types/project';
 import { Seo } from '../components/Seo';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import BusinessManager, {type BusinessModule} from './BusinessManager';
 
-const statuses: ProjectStatus[] = ['Em produção', 'Projeto ativo', 'Em desenvolvimento', 'Projeto concluído', 'Protótipo'];
+const statuses: ProjectStatus[] = ['Em produção', 'Projeto ativo', 'Em desenvolvimento', 'Projeto concluído', 'Protótipo', 'Portfólio'];
 const blank: Project = { slug:'', name:'', eyebrow:'', category:[], summary:'', problem:'', idea:'', solution:'', features:[], technologies:[], result:'', status:'Em desenvolvimento', featured:false, tone:'#60e6bd', coverImage:'', galleryImages:[], projectUrl:'' };
 
-export default function Admin() {
-  const projects = useProjects();
+export default function Admin({projectsOnly=false,module='overview'}:{projectsOnly?:boolean;module?:BusinessModule}) {
   const [authenticated,setAuthenticated] = useState<boolean|null>(null);
+  const projects = useProjects('admin',authenticated===true&&projectsOnly);
   const [error,setError] = useState('');
   const [editing,setEditing] = useState<Project|null>(null);
   const [notice,setNotice] = useState('');
+  const [signingIn,setSigningIn]=useState(false);
+  const navigate=useNavigate();
+  const [search]=useSearchParams();
+  const returnTo=search.get('returnTo');
+  useEffect(()=>{if(authenticated&&returnTo==='/admin/site')navigate('/admin/site',{replace:true});},[authenticated,returnTo,navigate]);
 
-  useEffect(() => { fetch('/api/portal/admin',{credentials:'same-origin'}).then(response=>setAuthenticated(response.ok)).catch(()=>setAuthenticated(false)); },[]);
+  useEffect(() => { let active=true;fetch('/api/portal/admin',{credentials:'same-origin',cache:'no-store'}).then(response=>{if(!active)return;if(!response.ok&&response.status!==401)setError('Não foi possível verificar a sessão do escritório. Tente entrar novamente.');setAuthenticated(response.ok);}).catch(()=>{if(active){setError('Não foi possível conectar ao escritório. Tente novamente.');setAuthenticated(false);}});return()=>{active=false;}; },[]);
 
   async function access(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError('');
+    event.preventDefault(); if(signingIn)return;setError('');
     const pin = new FormData(event.currentTarget).get('pin');
+    setSigningIn(true);
+    try{
     const response = await fetch('/api/portal/admin-session',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({pin})});
     const result = await response.json().catch(()=>({error:'Servidor indisponível.'}));
     if (!response.ok) return setError(result.error||'PIN inválido.');
     setAuthenticated(true);
+    }catch{setError('Não foi possível conectar ao escritório. Tente novamente.');}finally{setSigningIn(false);}
   }
 
   async function logout() { await fetch('/api/portal/admin-session',{method:'DELETE',credentials:'same-origin'}); setAuthenticated(false); }
@@ -64,9 +74,11 @@ export default function Admin() {
   }
 
   if (authenticated===null) return <div className="page-loader">Verificando sessão…</div>;
-  if (!authenticated) return <><Seo title="Área administrativa" description="Acesso administrativo ACS Tecnologia."/><section className="admin-login"><form onSubmit={access} className="admin-auth-card"><span className="admin-lock"><ShieldCheck/></span><span className="kicker">Área administrativa</span><h1>Acesse o conteúdo.</h1><p>Use o mesmo PIN administrativo de 6 dígitos da gestão de clientes.</p><label>PIN administrativo<input name="pin" autoFocus type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>{error&&<p className="form-error" role="alert">{error}</p>}<button className="button" type="submit">Entrar <ShieldCheck size={17}/></button></form></section></>;
+  if (!authenticated) return <><Seo title="Área administrativa" description="Acesso administrativo ACS Tecnologia."/><section className="admin-login"><form onSubmit={access} className="admin-auth-card"><span className="admin-lock"><ShieldCheck/></span><span className="kicker">Área administrativa</span><h1>Acesse o escritório.</h1><p>Use o mesmo PIN administrativo de 6 dígitos da gestão de clientes.</p><label>PIN administrativo<input name="pin" autoFocus type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>{error&&<p className="form-error" role="alert">{error}</p>}<button className="button" type="submit" disabled={signingIn}>{signingIn?'Entrando…':'Entrar'} <ShieldCheck size={17}/></button></form></section></>;
 
-  return <><Seo title="Gerenciar conteúdo" description="Painel administrativo ACS Tecnologia."/><section className="admin-page"><header className="admin-heading"><div><span className="kicker">Conteúdo do site</span><h1>Projetos</h1><p>Cadastre e atualize o portfólio publicado.</p></div><div className="admin-actions"><button className="button" onClick={()=>setEditing({...blank})}><Plus size={17}/> Novo projeto</button><button className="button button-ghost" onClick={logout}><LogOut size={17}/> Sair</button></div></header>{notice&&<div className="admin-notice"><Check size={17}/>{notice}<button aria-label="Fechar aviso" onClick={()=>setNotice('')}><X size={16}/></button></div>}<div className="admin-projects">{projects.map(project=><article key={project.slug}><i style={{background:project.tone}}/><div><small>{project.eyebrow}</small><h2>{project.name}</h2><p>{project.summary}</p></div><div className="admin-row-actions"><button className="icon-button" aria-label={`Editar ${project.name}`} onClick={()=>setEditing({...project})}><Pencil/></button><button className="icon-button danger" aria-label={`Excluir ${project.name}`} onClick={()=>remove(project.slug)}><Trash2/></button></div></article>)}</div></section>{editing&&<ProjectEditor project={editing} onClose={()=>setEditing(null)} onSave={persist}/>}</>;
+  if(!projectsOnly)return <><Seo title="ACS Business Manager" description="Central administrativa ACS Tecnologia."/><div className="bm-session-actions"><button type="button" className="button button-ghost" onClick={logout}><LogOut size={16}/>Sair do escritório</button></div><BusinessManager module={module} onUnauthorized={()=>setAuthenticated(false)}/></>;
+
+  return <><Seo title="Gerenciar conteúdo" description="Painel administrativo ACS Tecnologia."/><section className="admin-page"><header className="admin-heading"><div><span className="kicker">Conteúdo do site</span><h1>Projetos</h1><p>Cadastre e atualize o portfólio publicado.</p></div><div className="admin-actions"><Link className="button button-ghost" to="/admin">Central administrativa</Link><Link className="button button-ghost" to="/admin/site">Gerenciamento do Site</Link><button className="button" onClick={()=>setEditing({...blank})}><Plus size={17}/> Novo projeto</button><button className="button button-ghost" onClick={logout}><LogOut size={17}/> Sair</button></div></header>{notice&&<div className="admin-notice"><Check size={17}/>{notice}<button aria-label="Fechar aviso" onClick={()=>setNotice('')}><X size={16}/></button></div>}<div className="admin-projects">{projects.map(project=><article key={project.slug}><i style={{background:project.tone}}/><div><small>{project.eyebrow}</small><h2>{project.name}</h2><p>{project.summary}</p></div><div className="admin-row-actions"><button className="icon-button" aria-label={`Editar ${project.name}`} onClick={()=>setEditing({...project})}><Pencil/></button><button className="icon-button danger" aria-label={`Excluir ${project.name}`} onClick={()=>remove(project.slug)}><Trash2/></button></div></article>)}</div></section>{editing&&<ProjectEditor project={editing} onClose={()=>setEditing(null)} onSave={persist}/>}</>;
 }
 
 function ProjectEditor({project,onClose,onSave}:{project:Project;onClose:()=>void;onSave:(project:Project)=>void}) {

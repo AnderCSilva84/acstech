@@ -12,7 +12,7 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ClientFinancialProfile,
   type ProfilePayment,
@@ -56,7 +56,8 @@ export default function AdminClients() {
   const [clients, setClients] = useState<Client[]>([]);
   const [charges, setCharges] = useState<Charge[]>([]);
   const [requests, setRequests] = useState<RequestItem[]>([]);
-  const [selectedId, setSelectedId] = useState("");
+  const [parameters] = useSearchParams();
+  const [selectedId, setSelectedId] = useState(() => parameters.get("cliente") || "");
   const [search, setSearch] = useState("");
   const [newCharge, setNewCharge] = useState(false);
   const [payments, setPayments] = useState<ProfilePayment[]>([]);
@@ -329,7 +330,7 @@ export default function AdminClients() {
       />
       <section className="admin-page">
         <Link className="back" to="/admin">
-          <ArrowLeft /> Voltar aos projetos
+          <ArrowLeft /> Voltar à central
         </Link>
         <header className="admin-heading">
           <div>

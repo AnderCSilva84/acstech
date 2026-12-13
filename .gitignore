@@ -1,4 +1,10 @@
 node_modules
+.homolog-content/
+.gate03-dist/
+.gate04-dist/
+.gate05-dist/
+.gate051-dist/
+.gate06a1-dist/
 dist
 .env
 .env.local

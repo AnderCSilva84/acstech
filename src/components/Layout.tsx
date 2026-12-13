@@ -35,7 +35,7 @@ export function Layout({children}:{children:ReactNode}) {
     <main id="conteudo">{children}</main>
     <footer>
       <div><Brand/><p>Soluções inteligentes. Tecnologia que conecta.</p></div>
-      <div className="footer-links">{nav.slice(1).map(([to,label])=><Link key={to} to={to}>{label}</Link>)}<Link to="/admin" className="admin-link"><LockKeyhole/> Projetos</Link><Link to="/admin/clientes" className="admin-link"><UsersRound/> Clientes</Link></div>
+      <div className="footer-links">{nav.slice(1).map(([to,label])=><Link key={to} to={to}>{label}</Link>)}<Link to="/admin" className="admin-link"><LockKeyhole/> Escritório</Link><Link to="/admin/clientes" className="admin-link"><UsersRound/> Clientes</Link></div>
       <small>© {new Date().getFullYear()} ACS Tecnologia. Todos os direitos reservados.</small>
     </footer>
     <a className="whatsapp" href={wa} target={whatsapp?'_blank':undefined} rel="noreferrer" aria-label="Conversar com a ACS"><MessageCircle/><span>Vamos conversar?</span></a>
