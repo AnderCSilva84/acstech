@@ -11,7 +11,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<{data:T
   const response=await fetch(`/api/site-admin/${path}`,{credentials:'same-origin',...init});
   const data=await response.json().catch(()=>({error:'Resposta inválida do servidor.'}));
   if(!response.ok)throw new SiteAdminError(response.status,data.error||'Não foi possível concluir a operação.');
-  return {data:data as T,etag:response.headers.get('etag')||''};
+  return {data:data as T,etag:response.headers.get('x-site-etag')||response.headers.get('etag')||''};
 }
 export const siteAdminApi={
   load:()=>request<SiteAdminState>('content'),

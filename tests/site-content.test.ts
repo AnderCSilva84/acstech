@@ -46,6 +46,11 @@ function banner(id='ad',extra={}){return {id,kind:'structured' as const,title:'C
 beforeEach(()=>{testDeploy={context:'dev',id:'unit-tests',published:false};state.stores.clear();state.fault=null;state.authorized=true;state.financial.mockReset();state.writes=[];state.seq=0;etag='"empty"';vi.stubGlobal('Netlify',{env:{get:()=>undefined}});});
 afterEach(()=>vi.unstubAllGlobals());
 describe('Gate 02: conteúdo comercial isolado',()=>{
+ it('transporta a revisão forte fora do ETag HTTP e mantém a proteção condicional',async()=>{
+  const loaded=await call('/api/site-admin/content');expect(loaded.headers.get('x-site-etag')).toBe(loaded.headers.get('etag'));const content=emptyContent();content.banners=[banner()];
+  const saved=await call('/api/site-admin/content','PUT',{content});expect(saved.status).toBe(200);expect(saved.headers.get('x-site-etag')).toBe(saved.headers.get('etag'));
+  const published=await call('/api/site-admin/publish','POST');expect(published.status).toBe(201);expect(published.headers.get('x-site-etag')).toBe(published.headers.get('etag'));
+ });
  it('seleciona produção pelo contexto do runtime, sem variáveis de build, com persistência e rollback entre deploys',async()=>{
   testDeploy={context:'production',id:'production-a',published:true};const image=await upload(),content=emptyContent();content.banners=[banner('stable',{desktopMediaId:image})];await draft(content);const original=await publish();
   testDeploy={context:'production',id:'production-b',published:true};expect((await publicContent()).banners[0].desktopMediaId).toBe(image);expect((await call('/api/site-media/'+image)).status).toBe(200);

@@ -25,7 +25,9 @@ function stores() {
   return { content: getStore({name:names.content,consistency:'strong'}), media: getStore({name:names.media,consistency:'strong'}) };
 }
 const initial = (): SiteControl => ({schemaVersion:1,draft:emptyContent(),draftRevision:randomUUID(),media:{},releases:[],active:null,previous:null});
-const response = (body: unknown, status=200, headers: Record<string,string>={}) => new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...headers}});
+// CDN compression may weaken HTTP ETag. Preserve the original control revision
+// separately so administrative If-Match still uses the store's strong validator.
+const response = (body: unknown, status=200, headers: Record<string,string>={}) => new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...headers,...(headers.etag?{'x-site-etag':headers.etag}:{})}});
 async function control() {
   const result = await stores().content.getWithMetadata('control',{type:'json'});
   if(!result)return {state:initial(),etag:'"empty"'};

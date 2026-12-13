@@ -1,5 +1,7 @@
 # Gate 06-B — Publicação autorizada
 
+> Resultado da execução: um deploy realizado, falha crítica de ETag no CDN identificada e rollback emergencial autorizado confirmado. Site ativo no deploy anterior. Correção local preparada; **segunda publicação depende de nova autorização**. Identificadores, horários, evidências e roteiro em `GATE06B_RESULTADO.md`.
+
 O proprietário autorizou uma única publicação de produção, commit/push/merge das alterações aprovadas e rollback emergencial de código. Não autoriza teste financeiro real, notificação, baixa, migração financeira ou restauração desses dados. Saldo de referência informado: 980,8 créditos; custo de referência informado: 15 créditos por deploy. Cobrança/recarga/plano não serão alterados.
 
 ## Decisões comerciais

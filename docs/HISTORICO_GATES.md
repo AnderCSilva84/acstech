@@ -14,7 +14,8 @@ Atualizado em 12/12/2026, data local de Fortaleza. Registro baseado nas autoriza
 | 05.1 | ACS Business Manager — Central Administrativa | **Integralmente homologado.** Aprovação “PERFEITO” complementada pelos cinco critérios administrativos expressamente aprovados. |
 | 06-A | Preparação para publicação segura | Autorizada exclusivamente para leitura/preparação; relatório `GATE06A_PREPARACAO.md`. Pacote identificado, publicação bloqueada por compatibilidade/decisões pendentes. |
 | 06-A.1 | Saneamento dos bloqueios de publicação | Correções mínimas de stores/SEO autorizadas e validadas; **GO técnico local**, publicação ainda **NO-GO** sem autorização operacional/conteúdo/orçamento. Relatório `GATE06A1_SANEAMENTO.md`. |
-| 06-B | Publicação e verificação pós-publicação | **Não autorizado e não iniciado.** |
+| 06-B | Publicação e verificação pós-publicação | Uma publicação autorizada executada (`8a3b6d1`, deploy `6b1dfda49972ded81f89e4c7`). Falha crítica de ETag no CDN; rollback emergencial autorizado para `6ada72832deef048d5d78113` confirmado. Correção local pronta; tentativa adicional aguarda autorização. Ver `GATE06B_RESULTADO.md`. |
+| 06-B.1 | Publicação corretiva | Uma tentativa corretiva adicional expressamente autorizada; preparação em `GATE06B1_PUBLICACAO_CORRETIVA.md`. Sem terceira publicação automática. Aceite final dependerá do Gate 06-C. |
 
 ## Registro da homologação do Gate 04.1
 
