@@ -37,7 +37,14 @@ async function control() {
   return {state,etag:result.etag};
 }
 function expected(req: Request, etag: string) {
-  const match=req.headers.get('if-match');
+  const conventional=req.headers.get('if-match');
+  const explicit=req.headers.get('x-site-if-match');
+  // Accept one opaque strong validator, never a list, wildcard or weak ETag.
+  for(const value of [conventional,explicit]) {
+    if(value!==null && !/^"[\x21\x23-\x7e\x80-\xff]+"$/.test(value))fail('Revisao de entrada invalida.',400);
+  }
+  if(conventional!==null && explicit!==null && conventional!==explicit)fail('Cabecalhos de revisao conflitantes.',409);
+  const match=explicit??conventional;
   if(!match)fail('If-Match obrigatório. Recarregue o conteúdo.',428);
   if(match!==etag)fail('Conteúdo alterado por outra operação. Recarregue.',409);
 }

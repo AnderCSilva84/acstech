@@ -45,6 +45,36 @@ async function upload(){const r=await call('/api/site-admin/media','POST',png())
 function banner(id='ad',extra={}){return {id,kind:'structured' as const,title:'Campanha fictícia',alt:'Arte fictícia',enabled:true,order:1,durationMs:6500,transition:'fade' as const,alignment:'left' as const,fit:'cover' as const,...extra};}
 beforeEach(()=>{testDeploy={context:'dev',id:'unit-tests',published:false};state.stores.clear();state.fault=null;state.authorized=true;state.financial.mockReset();state.writes=[];state.seq=0;etag='"empty"';vi.stubGlobal('Netlify',{env:{get:()=>undefined}});});
 afterEach(()=>vi.unstubAllGlobals());
+describe('Gate 06-B.3: precondicao comercial',()=>{
+ const write=(headers:Record<string,string>,raw=JSON.stringify({content:emptyContent()}))=>handleSiteRequest(new Request('http://localhost:5181/api/site-admin/content',{method:'PUT',headers:{origin:'http://localhost:5181','content-type':'application/json',...headers},body:raw}),{deploy:testDeploy});
+ afterEach(()=>{expect(state.financial).not.toHaveBeenCalled();expect(state.writes.every(name=>name.startsWith('acs-site-content-'))).toBe(true);});
+ it('aceita If-Match convencional valido',async()=>{expect((await write({'if-match':'"empty"'})).status).toBe(200);});
+ it('aceita somente o cabecalho personalizado valido',async()=>{expect((await write({'x-site-if-match':'"empty"'})).status).toBe(200);});
+ it('recusa ausencia de ambos com 428 sem persistencia',async()=>{expect((await write({})).status).toBe(428);expect(state.writes).toHaveLength(0);});
+ it('recusa revisao obsoleta com 409 sem alterar o store',async()=>{
+  await write({'x-site-if-match':'"empty"'});const before=structuredClone(state.stores);
+  expect((await write({'x-site-if-match':'"empty"'})).status).toBe(409);expect(state.stores).toEqual(before);
+ });
+ it('recusa cabecalhos conflitantes sem persistencia',async()=>{
+  expect((await write({'if-match':'"empty"','x-site-if-match':'"other"'})).status).toBe(409);expect(state.writes).toHaveLength(0);
+ });
+ it('retorna 400 para JSON invalido com revisao valida sem persistencia',async()=>{
+  for(const headers of [{'if-match':'"empty"'},{'x-site-if-match':'"empty"'}])expect((await write(headers as Record<string,string>,'{')).status).toBe(400);
+  expect(state.writes).toHaveLength(0);
+ });
+ it('persiste gravacao valida e permite releitura em nova requisicao isolada',async()=>{
+  const content=emptyContent();content.banners=[banner('persisted')];
+  const saved=await write({'if-match':'"empty"','x-site-if-match':'"empty"'},JSON.stringify({content}));expect(saved.status).toBe(200);
+  const loaded=await call('/api/site-admin/content');expect((await loaded.json()).draft).toEqual(content);expect(loaded.headers.get('x-site-etag')).toBe(saved.headers.get('x-site-etag'));
+ });
+ it('preserva CAS em gravacoes concorrentes com a mesma revisao',async()=>{
+  const results=await Promise.all([write({'if-match':'"empty"'}),write({'x-site-if-match':'"empty"'})]);expect(results.map(r=>r.status).sort()).toEqual([200,409]);expect(state.writes).toHaveLength(1);
+ });
+ it.each(['W/"empty"','*','empty','"one", "two"',''])('recusa revisao invalida %j em qualquer cabecalho',async value=>{
+  for(const name of ['if-match','x-site-if-match'])expect((await write({[name]:value})).status).toBe(400);
+  expect((await write({'if-match':'"empty"','x-site-if-match':value})).status).toBe(400);expect(state.writes).toHaveLength(0);
+ });
+});
 describe('Gate 02: conteúdo comercial isolado',()=>{
  it('transporta a revisão forte fora do ETag HTTP e mantém a proteção condicional',async()=>{
   const loaded=await call('/api/site-admin/content');expect(loaded.headers.get('x-site-etag')).toBe(loaded.headers.get('etag'));const content=emptyContent();content.banners=[banner()];
