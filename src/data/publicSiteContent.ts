@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sectionIds, type SiteContent, type SiteDistribution } from '../types/siteContent';
 
-export interface PublicAsset { contentType:'image/jpeg'|'image/png'|'image/webp'|'image/gif'; width:number; height:number }
+export interface PublicAsset { contentType:'image/jpeg'|'image/png'|'image/webp'|'image/gif'|'video/mp4'|'video/webm'; width:number; height:number; animated?:boolean }
 export type PublicAssets=Record<string,PublicAsset>;
 export const publicCacheKey='acs-public-site-content-v1';
 const grace=5*60*1000;
@@ -32,7 +32,7 @@ export function decodePublicContent(raw:unknown):{content:SiteContent;assets:Pub
   if(content.sections.some(s=>!sectionIds.includes(s.id)||typeof s.visible!=='boolean'||!Number.isInteger(s.order))||new Set(content.sections.map(s=>s.id)).size!==content.sections.length)return null;
   if(!['fade','slide','none'].includes(content.settings.defaultTransition)||!Number.isInteger(content.settings.defaultDurationMs)||content.settings.defaultDurationMs<3000||content.settings.defaultDurationMs>30000)return null;
   const ids=new Set([...content.banners.flatMap(b=>[b.desktopMediaId,b.mobileMediaId,b.posterMediaId]),...content.products.flatMap(p=>[p.logoMediaId,p.promoMediaId])].filter(Boolean));
-  if(!assets||typeof assets!=='object'||Array.isArray(assets)||Object.entries(assets).some(([id,a])=>!ids.has(id)||!a||Object.keys(a).some(key=>!['contentType','width','height'].includes(key))||!['image/png','image/jpeg','image/webp','image/gif'].includes(a.contentType)||!Number.isInteger(a.width)||!Number.isInteger(a.height)||a.width<1||a.height<1||a.width>4096||a.height>4096))return null;
+  if(!assets||typeof assets!=='object'||Array.isArray(assets)||Object.entries(assets).some(([id,a])=>!ids.has(id)||!a||Object.keys(a).some(key=>!['contentType','width','height','animated'].includes(key))||!['image/png','image/jpeg','image/webp','image/gif','video/mp4','video/webm'].includes(a.contentType)||(a.animated!==undefined&&typeof a.animated!=='boolean')||!Number.isInteger(a.width)||!Number.isInteger(a.height)||a.width<1||a.height<1||a.width>4096||a.height>4096))return null;
   return {content,assets};
  }catch{return null;}
 }

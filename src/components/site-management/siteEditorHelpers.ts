@@ -1,4 +1,14 @@
-import { sectionIds, type SiteContent, type SiteBanner } from '../../types/siteContent';
+import { sectionIds, type SiteContent, type SiteBanner, type SiteProduct } from '../../types/siteContent';
+export function productPublicationState(item:SiteProduct,published?:SiteProduct,now=Date.now()){
+ if(!published)return 'Rascunho';
+ const normalize=(value:unknown):unknown=>Array.isArray(value)?value.map(normalize):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,normalize(v)])):value;
+ const draft={...item,name:item.name||published.name,description:item.description||published.description};
+ if(JSON.stringify(normalize(draft))!==JSON.stringify(normalize(published)))return 'Alterações pendentes';
+ if(!published.enabled)return 'Desativado';
+ if(published.endsAt&&Date.parse(published.endsAt)<=now)return 'Expirado';
+ if(published.startsAt&&Date.parse(published.startsAt)>now)return 'Agendado';
+ return 'Publicado';
+}
 export function publicationState(banner:SiteBanner,published?:SiteBanner,now=Date.now()){
  if(!published)return 'Rascunho';
  const equal=[...new Set([...Object.keys(banner),...Object.keys(published)])].every(key=>banner[key as keyof SiteBanner]===published[key as keyof SiteBanner]);

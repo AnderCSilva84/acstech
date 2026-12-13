@@ -15,6 +15,16 @@ beforeEach(()=>{
  });vi.stubGlobal('fetch',fetchMock);
 });
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+it('agrupa sistemas por cliente e permite buscar e recolher sem gravar registros',async()=>{
+ data.clients[0].establishments.push({id:'e2',name:'Filial Centro',system:'No Bolso',url:''});
+ render(<MemoryRouter><BusinessManager module="contracts"/></MemoryRouter>);await screen.findByText('Aurora FICTÍCIA');
+ expect(document.querySelectorAll('.bm-contract-client')).toHaveLength(2);const card=document.querySelector('.bm-contract-client')!;
+ expect(within(card as HTMLElement).getByText('2 vínculo(s) · 2 sistema(s) distinto(s) · 2 estabelecimento(s)')).toBeInTheDocument();expect(card).toHaveAttribute('open');
+ await userEvent.click(within(card as HTMLElement).getByText('Aurora FICTÍCIA'));expect(card).not.toHaveAttribute('open');await userEvent.click(within(card as HTMLElement).getByText('Aurora FICTÍCIA'));expect(card).toHaveAttribute('open');
+ expect(within(card as HTMLElement).getByRole('link',{name:'Gerenciar cliente e sistemas'})).toHaveAttribute('href','/admin/clientes?cliente=a');
+ const search=screen.getByLabelText('Buscar cliente, estabelecimento ou sistema');for(const term of ['Aurora','Filial Centro','No Bolso']){await userEvent.clear(search);await userEvent.type(search,term);expect(document.querySelectorAll('.bm-contract-client')).toHaveLength(1);expect(screen.queryByText('Boreal FICTÍCIA')).not.toBeInTheDocument();}
+ expect(fetchMock.mock.calls.every(([,init])=>!init.method)).toBe(true);
+});
 it('abre o dashboard após autenticação e mantém projetos como módulo interno',async()=>{
  allowed=false;render(<MemoryRouter><Admin/></MemoryRouter>);await userEvent.type(await screen.findByLabelText('PIN administrativo'),'654321');await userEvent.click(screen.getByRole('button',{name:/Entrar/}));
  expect(await screen.findByRole('heading',{name:'Visão geral'})).toBeInTheDocument();await screen.findByText('Aurora FICTÍCIA');expect(screen.queryByRole('heading',{name:'Projetos'})).not.toBeInTheDocument();expect(within(screen.getByRole('navigation',{name:'Central administrativa'})).getByRole('link',{name:'Projetos'})).toHaveAttribute('href','/admin/projetos');

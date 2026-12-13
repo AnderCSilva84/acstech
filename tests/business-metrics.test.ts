@@ -4,6 +4,17 @@ const empty=():BusinessData=>({clients:[],charges:[],payments:[],requests:[]});
 const client=(id:string,active=true)=>({id,name:id,phone:'85900000001',active,establishments:[{id:'same-id',name:'Loja',system:'PDV',url:''}]});
 const charge=(id:string,clientId:string,amount:number,dueDate:string,status='pending',extra={})=>({id,clientId,amount,dueDate,status,description:id,...extra});
 describe('Indicadores ACS Business Manager',()=>{
+ it('limita Valor a receber ao mes e deduz apenas pagamentos confirmados, sem meses vizinhos ou cancelamentos',()=>{
+  const data=empty();data.clients=[client('a')];
+  data.charges=[charge('prior','a',8000,'2026-11-10'),charge('current','a',10000,'2026-12-10'),charge('future','a',12000,'2027-01-10'),charge('cancel','a',20000,'2026-12-10','cancelled'),charge('other','a',5000,'2026-12-10'),charge('paid','a',7000,'2026-12-10','paid')].map(c=>({...c,description:c.id==='other'?'Servico avulso':'Mensalidade PDV'}));
+  data.payments=[{id:'p',clientId:'a',chargeId:'current',amount:2500,description:'Confirmado'},{id:'p',clientId:'a',chargeId:'current',amount:2500,description:'Confirmado'},{id:'pending',clientId:'a',chargeId:'current',amount:1000,description:'Pendente',status:'pending'},{id:'cancelled',clientId:'a',chargeId:'current',amount:1000,description:'Cancelado',status:'cancelled'}];
+  const before=structuredClone(data);expect(businessMetrics(data,'2026-12','2026-12-13')).toMatchObject({monthlyOpen:7500,priorOpen:8000,unclassifiedMonthly:1});
+  expect(businessMetrics(data,'2027-01','2026-12-13')).toMatchObject({monthlyOpen:12000,priorOpen:20500});expect(data).toEqual(before);
+ });
+ it('nao estima mensalidades sem identificacao nem saldo negativo com pagamento maior',()=>{
+  const data=empty();data.clients=[client('a')];data.charges=[charge('unknown','a',5000,'2026-12-01'),{...charge('month','a',1000,'2026-12-01'),description:'Mensalidade'}];data.payments=[{id:'p',clientId:'a',chargeId:'month',amount:2000,description:'Confirmado',status:'confirmed'}];
+  expect(businessMetrics(data,'2026-12','2026-12-13')).toMatchObject({monthlyOpen:0,unclassifiedMonthly:1});
+ });
  it('calcula carteira, competência por vencimento, pagamentos parciais e inadimplência sem duplicidade',()=>{
   const data=empty();data.clients=[client('a'),client('a'),client('b'),client('c',false)];data.clients[0].establishments.push({...data.clients[0].establishments[0]});
   data.charges=[charge('a1','a',10000,'2026-12-01'),charge('b1','b',15000,'2026-12-10','paid'),charge('b1','b',15000,'2026-12-10','paid'),charge('b2','b',5000,'2026-12-20'),charge('c1','c',7000,'2026-11-01'),charge('x','a',9000,'2026-12-01','cancelled')];

@@ -8,6 +8,7 @@ import type { Project } from '../../../src/types/project';
 import type { CommercialMedia, SiteContent, SiteControl, SiteRelease } from '../../../src/types/siteContent';
 import { emptyContent, eligible, fail, mediaIdentifier, mediaReferences, object, SiteError, validateContent } from './site-validation';
 import { IMAGE_LIMIT, inspectImage, readLimited } from './site-images';
+import {inspectVideo} from './site-video';
 import { isPublicPortfolioItem } from '../../../src/data/publicPortfolio';
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -74,6 +75,8 @@ async function referencedAssets(content: SiteContent, state: SiteControl) {
     if(!state.media[id]||state.media[id].deleted||!await stores().media.getMetadata(id))fail('Mídia ausente ou removida. Publicação recusada.',409);
   }
   for(const product of content.products)if(product.logoMediaId && state.media[product.logoMediaId].bytes>256*1024)fail('Logomarca deve ter até 256 KiB.',409);
+  for(const product of content.products)for(const id of [product.logoMediaId,product.promoMediaId])if(id&&state.media[id].contentType.startsWith('video/'))fail('Vídeos são exclusivos de campanhas.',422);
+  for(const banner of content.banners)if(banner.posterMediaId){const poster=state.media[banner.posterMediaId];if(poster.contentType.startsWith('video/')||poster.contentType==='image/gif'||poster.animated)fail('Imagem de pausa deve ser estática.',422);}
   return ids;
 }
 async function resolveProjects(content: SiteContent): Promise<SiteContent> {
@@ -133,6 +136,18 @@ async function mediaRead(req: Request, id: string, privateRead: boolean) {
   if(createHash('sha256').update(new Uint8Array(binary)).digest('hex')!==record.sha256)fail('Mídia inconsistente.',503);
   const headers={'content-type':record.contentType,'cache-control':privateRead?'no-store':'public, max-age=0, must-revalidate','netlify-cdn-cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; sandbox",'etag':`"${record.sha256}"`};
   if(req.headers.get('if-none-match')===headers.etag)return new Response(null,{status:304,headers});
+  if(record.contentType.startsWith('video/')){
+    const length=binary.byteLength,range=req.headers.get('range'),extra={'accept-ranges':'bytes'};
+    if(range&&(!req.headers.get('if-range')||req.headers.get('if-range')===headers.etag)){
+      const match=/^bytes=(\d*)-(\d*)$/.exec(range);
+      if(!match||(!match[1]&&!match[2]))return new Response(null,{status:416,headers:{...headers,...extra,'content-range':`bytes */${length}`}});
+      const start=match[1]?Number(match[1]):Math.max(0,length-Number(match[2]));
+      const end=match[1]&&match[2]?Math.min(length-1,Number(match[2])):length-1;
+      if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>end||start>=length)return new Response(null,{status:416,headers:{...headers,...extra,'content-range':`bytes */${length}`}});
+      return new Response(binary.slice(start,end+1),{status:206,headers:{...headers,...extra,'content-range':`bytes ${start}-${end}/${length}`,'content-length':String(end-start+1)}});
+    }
+    return new Response(binary,{headers:{...headers,...extra,'content-length':String(length)}});
+  }
   return new Response(binary,{headers});
 }
 export async function handleSiteRequest(req:Request,context?:Pick<Context,'deploy'>):Promise<Response>{
@@ -151,7 +166,7 @@ async function handleScopedSiteRequest(req: Request): Promise<Response> {
       if(req.method!=='GET')return response({error:'Método não permitido.'},405);
       const {state}=await control(),release=await currentRelease(state);
       const publicContent=release?publicProjection(release.content):emptyContent();
-      const assets=Object.fromEntries(mediaReferences(publicContent).map(id=>{const media=state.media[id];return [id,{contentType:media.contentType,width:media.width,height:media.height}];}));
+      const assets=Object.fromEntries(mediaReferences(publicContent).map(id=>{const media=state.media[id];return [id,{contentType:media.contentType,width:media.width,height:media.height,...(media.animated?{animated:true}:{})}];}));
       const payload={content:publicContent,assets},etag=`"${digest(payload)}"`;
       const headers={etag,'x-site-server-time':new Date().toISOString(),'netlify-cdn-cache-control':'no-store'};
       if(req.headers.get('if-none-match')===etag)return new Response(null,{status:304,headers:{...headers,'cache-control':'no-cache'}});
@@ -166,7 +181,7 @@ async function handleScopedSiteRequest(req: Request): Promise<Response> {
     const {state,etag}=await control();
     if(path==='/api/site-admin/content'&&req.method==='GET'){
       const active=state.active?await releaseById(state.active):null;
-      return response({draft:state.draft,draftRevision:state.draftRevision,media:Object.values(state.media).filter(m=>!m.deleted),releases:state.releases,active:state.active,publishedBanners:active?.content.banners||[],hasDraftChanges:!active || active.draftRevision!==state.draftRevision},200,{etag});
+      return response({draft:state.draft,draftRevision:state.draftRevision,media:Object.values(state.media).filter(m=>!m.deleted),releases:state.releases,active:state.active,publishedBanners:active?.content.banners||[],publishedProducts:active?.content.products||[],hasDraftChanges:!active || active.draftRevision!==state.draftRevision},200,{etag});
     }
     if(path==='/api/site-admin/preview'&&req.method==='GET'){
       const at=new URL(req.url).searchParams.get('at');
@@ -186,7 +201,8 @@ async function handleScopedSiteRequest(req: Request): Promise<Response> {
       expected(req,etag);
       const purpose=req.headers.get('x-media-purpose')||'banner';if(purpose!=='banner'&&purpose!=='logo')fail('Finalidade de mídia inválida.');
       const bytes=await readLimited(req,purpose==='logo'?256*1024:IMAGE_LIMIT);
-      const info=inspectImage(bytes,req.headers.get('content-type')?.split(';')[0]||'',purpose);
+      const declared=req.headers.get('content-type')?.split(';')[0]||'';
+      const info=declared.startsWith('video/')?(purpose==='banner'?inspectVideo(bytes,declared):fail('Vídeo não pode ser logomarca.',415)):inspectImage(bytes,declared,purpose);
       const record:CommercialMedia={id:randomUUID(),...info,createdAt:new Date().toISOString(),purpose};
       const written=await stores().media.set(record.id,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer,{onlyIfNew:true,metadata:{contentType:info.contentType,sha256:info.sha256}});
       if(!written.modified)fail('Falha na criação da mídia.',409);
@@ -215,6 +231,12 @@ async function handleScopedSiteRequest(req: Request): Promise<Response> {
       const active=await currentRelease(state),base=active?.content||emptyContent();
       const content={...base,banners:[...base.banners.filter(b=>b.id!==banner.id),banner]};
       return await publish(req,{...state,draft,draftRevision:randomUUID()},etag,content);
+    }
+    if(path==='/api/site-admin/products'&&req.method==='POST'){
+      expected(req,etag);
+      const active=await currentRelease(state),base=active?.content||emptyContent();
+      // Publish saved products without exposing campaign or section drafts.
+      return await publish(req,state,etag,{...base,products:state.draft.products});
     }
     if(path==='/api/site-admin/publish'&&req.method==='POST')return await publish(req,state,etag);
     if(path==='/api/site-admin/unpublish'&&req.method==='POST'){

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { SiteContent } from '../src/types/siteContent';
 import { emptyContent } from '../netlify/functions/_shared/site-validation';
 import { inspectImage } from '../netlify/functions/_shared/site-images';
+import {mp4Fixture,webmFixture,animatedWebpFixture} from './media-fixtures';
 
 type Entry={data:unknown;etag:string;metadata:Record<string,unknown>};
 const state=vi.hoisted(()=>({stores:new Map<string,Map<string,Entry>>(),fault:null as null|{operation:string;key:string},authorized:true,financial:vi.fn(),writes:[] as string[],seq:0}));
@@ -73,6 +74,30 @@ describe('Gate 06-B.3: precondicao comercial',()=>{
  it.each(['W/"empty"','*','empty','"one", "two"',''])('recusa revisao invalida %j em qualquer cabecalho',async value=>{
   for(const name of ['if-match','x-site-if-match'])expect((await write({[name]:value})).status).toBe(400);
   expect((await write({'if-match':'"empty"','x-site-if-match':value})).status).toBe(400);expect(state.writes).toHaveLength(0);
+ });
+});
+describe('Gate 06-C.1: produtos e imagens publicados',()=>{
+ it.each([['video/mp4',mp4Fixture],['video/webm',webmFixture],['image/webp',animatedWebpFixture]] as const)('midia animada %s completa upload privado, publicacao, leitura e desativacao',async(type,fixture)=>{
+  const bytes=fixture();const uploaded=await call('/api/site-admin/media','POST',bytes,{'content-type':type});expect(uploaded.status).toBe(201);const id=(await uploaded.json()).media.id;
+  expect((await call('/api/site-media/'+id)).status).toBe(404);const content=emptyContent();content.banners=[banner('animated',{desktopMediaId:id})];await draft(content);await publish();
+  const publicRead=await call('/api/site-media/'+id);expect(publicRead.status).toBe(200);expect(Buffer.from(await publicRead.arrayBuffer())).toEqual(bytes);
+  if(type.startsWith('video/')){const partial=await call('/api/site-media/'+id,'GET',undefined,{range:'bytes=0-9'});expect(partial.status).toBe(206);expect((await partial.arrayBuffer()).byteLength).toBe(10);expect((await call('/api/site-media/'+id,'GET',undefined,{range:'bytes=999999-'})).status).toBe(416);}
+  expect((await call('/api/site-admin/media/'+id,'DELETE')).status).toBe(409);expect((await call('/api/site-admin/campaign','POST',{bannerId:'animated',action:'deactivate'})).status).toBe(201);expect((await call('/api/site-media/'+id)).status).toBe(404);expect(state.financial).not.toHaveBeenCalled();
+ });
+ it('publica produtos com logo e promocao, preserva campanhas e secoes privadas e persiste a releitura',async()=>{
+  const content=emptyContent();content.banners=[banner('live')];await draft(content);await publish();
+  const id=await upload();content.products=[{id:'pdv-acs',name:'PDV ACS',enabled:true,order:0,logoMediaId:id,promoMediaId:id,distributions:[{id:'web',platform:'web',url:'https://pdvacs.acstech.dev.br/',officialSource:'https://pdvacs.acstech.dev.br/'}]},{id:'artran',name:'ARTRAN',enabled:true,order:1,distributions:[]}];content.banners=[banner('private')];content.sections.find(s=>s.id==='faq')!.visible=false;await draft(content);
+  expect((await call('/api/site-media/'+id)).status).toBe(404);
+  const stale=etag;const response=await call('/api/site-admin/products','POST');expect(response.status).toBe(201);
+  const publicResponse=await call('/api/site-content'),publicData=await publicResponse.json();expect(publicData.content.products.map((p:{id:string})=>p.id)).toEqual(['pdv-acs']);expect(publicData.content.products[0]).toMatchObject({logoMediaId:id,promoMediaId:id});expect(publicData.assets[id]).toMatchObject({contentType:'image/png'});
+  expect(publicData.content.banners.map((b:{id:string})=>b.id)).toEqual(['live']);expect(publicData.content.sections.find((s:{id:string})=>s.id==='faq').visible).toBe(true);expect((await call('/api/site-media/'+id)).status).toBe(200);
+  const reloaded=await (await call('/api/site-admin/content')).json();expect(reloaded.draft).toEqual(content);expect(reloaded.publishedProducts[0].logoMediaId).toBe(id);expect(reloaded.hasDraftChanges).toBe(true);
+  expect((await call('/api/site-admin/products','POST',undefined,{'if-match':stale})).status).toBe(409);expect(state.financial).not.toHaveBeenCalled();
+ });
+ it('recusa publicar produtos sem autorizacao ou revisao e preserva a versao em falha de persistencia',async()=>{
+  state.authorized=false;expect((await call('/api/site-admin/products','POST')).status).toBe(401);state.authorized=true;
+  expect((await call('/api/site-admin/products','POST',undefined,{'if-match':''})).status).toBe(400);expect(state.writes).toHaveLength(0);
+  state.fault={operation:'write',key:'control'};expect((await call('/api/site-admin/products','POST')).status).toBe(503);expect((await publicContent()).products).toHaveLength(0);
  });
 });
 describe('Gate 02: conteúdo comercial isolado',()=>{

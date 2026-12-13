@@ -9,10 +9,11 @@ it('envia a mesma revisao explicita em todas as mutacoes comerciais',async()=>{
  await siteAdminApi.upload(new File(['image'],'test.png',{type:'image/png'}),'banner',revision);
  await siteAdminApi.removeMedia('media-id',revision);
  await siteAdminApi.publish(revision);
+ await siteAdminApi.publishProducts(revision);
  await siteAdminApi.campaign('banner-id','publish',revision);
  await siteAdminApi.unpublish(revision);
  await siteAdminApi.rollback('release-id',revision);
- expect(fetchMock).toHaveBeenCalledTimes(7);
+ expect(fetchMock).toHaveBeenCalledTimes(8);
  for(const [,init] of fetchMock.mock.calls){const headers=new Headers(init.headers);expect(headers.get('if-match')).toBe(revision);expect(headers.get('x-site-if-match')).toBe(revision);expect(init.credentials).toBe('same-origin');}
 });
 it('mantém If-Match forte quando o CDN enfraquece ETag na resposta comprimida',async()=>{

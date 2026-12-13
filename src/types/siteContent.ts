@@ -22,7 +22,7 @@ export interface SiteContent {
 }
 export interface CommercialMedia {
   id: string; contentType: string; bytes: number; width: number; height: number; sha256: string;
-  createdAt: string; purpose: 'logo' | 'banner'; deleted?: boolean;
+  createdAt: string; purpose: 'logo' | 'banner'; deleted?: boolean; animated?:boolean; durationMs?:number;
 }
 export interface SiteRelease {
   id: string; createdAt: string; content: SiteContent; mediaIds: string[]; sha256: string; draftRevision?: string;

@@ -28,7 +28,7 @@ beforeEach(()=>{
   if(path==='/api/site-content')return json({content:{...initialContent(),banners:(state.publishedBanners||[]).filter(b=>b.enabled&&(!b.startsAt||Date.parse(b.startsAt)<=Date.now())&&(!b.endsAt||Date.parse(b.endsAt)>Date.now()))},assets:{}});
   if(path==='/api/site-admin/content'&&method==='GET')return json(state,unauthorized?401:200);
   if(unauthorized)return json({error:'Acesso negado'},401);
-  const headers=init.headers as Record<string,string>|undefined;
+  const headers=Object.fromEntries(new Headers(init.headers));
   if(method!=='GET'&&(forceConflict||headers?.['if-match']!==`"v${revision}"`))return json({error:'Conteúdo alterado por outra operação. Recarregue.'},409);
   if(path==='/api/site-admin/content'&&method==='PUT'){state.draft=JSON.parse(init.body as string).content;state.draftRevision=`draft-${++revision}`;state.hasDraftChanges=true;return json({saved:true});}
   if(path==='/api/site-admin/media'&&method==='POST'){
@@ -43,6 +43,7 @@ beforeEach(()=>{
    state.publishedBanners=[...(state.publishedBanners||[]).filter(b=>b.id!==bannerId),structuredClone(changed)];
    const id=`release-${++revision}`;state.active=id;state.releases.push({id,createdAt:new Date().toISOString(),mediaIds:[]});return json({published:id},201);
   }
+  if(path==='/api/site-admin/products'){const id=`release-${++revision}`;state.active=id;state.publishedProducts=structuredClone(state.draft.products);state.hasDraftChanges=false;state.releases.push({id,createdAt:new Date().toISOString(),mediaIds:state.draft.products.flatMap(p=>[p.logoMediaId,p.promoMediaId]).filter((id):id is string=>!!id)});return json({published:id},201);}
   if(path==='/api/site-admin/publish'){const id=`release-${++revision}`;state.active=id;state.hasDraftChanges=false;state.releases.push({id,createdAt:'2026-12-12T12:00:00Z',mediaIds:[]});return json({published:id},201);}
   if(path==='/api/site-admin/unpublish'){revision++;state.active=null;state.hasDraftChanges=true;return json({unpublished:true});}
   if(path==='/api/site-admin/rollback'){revision++;state.active=JSON.parse(init.body as string).releaseId;state.hasDraftChanges=true;return json({restored:state.active});}
@@ -50,6 +51,18 @@ beforeEach(()=>{
  });vi.stubGlobal('fetch',fetchMock);
 });
 afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.restoreAllMocks();sessionStorage.clear();});
+it('salva imagens de aplicativos, permite previa e publica downloads com estado claro apos recarregar',async()=>{
+ const view=setup();await screen.findByRole('heading',{name:'Gerenciamento do Site'});await module('Produtos e aplicativos');await userEvent.click(screen.getByRole('button',{name:'Novo produto'}));
+ fireEvent.change(screen.getByLabelText('Nome comercial do produto'),{target:{value:'PDV ACS'}});await userEvent.click(screen.getByLabelText('Ativação no conteúdo publicado'));
+ await userEvent.upload(screen.getByLabelText('Enviar Logomarca do produto'),new File(['png'],'logo.png',{type:'image/png'}));await screen.findByText(/Imagem enviada/);
+ await userEvent.upload(screen.getByLabelText('Enviar Imagem promocional'),new File(['png'],'promo.png',{type:'image/png'}));await waitFor(()=>expect(state.media).toHaveLength(2));
+ expect(screen.getByRole('button',{name:'Publicar produtos e downloads'})).toBeDisabled();await userEvent.click(screen.getByRole('button',{name:'Salvar rascunho'}));await screen.findByText(/Rascunho salvo com sucesso/);
+ expect(state.draft.products[0]).toMatchObject({logoMediaId:state.media[0].id,promoMediaId:state.media[1].id,enabled:true});
+ await userEvent.click(screen.getByRole('button',{name:'Pré-visualizar rascunho'}));const dialog=await screen.findByRole('dialog');expect(within(dialog).getByRole('img',{name:'Logomarca de PDV ACS'})).toHaveAttribute('src','/api/site-admin/media/'+state.media[0].id);await userEvent.click(screen.getByRole('button',{name:'Fechar prévia'}));
+ await module('Central de downloads');expect(screen.getByLabelText('Enviar Logomarca do produto')).toBeInTheDocument();await userEvent.click(screen.getByRole('button',{name:'Publicar produtos e downloads'}));await screen.findByText(/Produtos e downloads publicados com sucesso/);
+ expect(screen.getByText(/Publicado · 0 distribuições/)).toBeInTheDocument();expect(screen.getByRole('link',{name:'Ver no site'})).toHaveAttribute('href','/#downloads');
+ view.unmount();setup();await screen.findByRole('heading',{name:'Gerenciamento do Site'});await module('Produtos e aplicativos');await userEvent.click(screen.getByRole('button',{name:'Editar produto PDV ACS'}));expect(screen.getByLabelText('Nome comercial do produto')).toHaveValue('PDV ACS');expect(screen.getByRole('img',{name:'Prévia: Logomarca do produto'})).toHaveAttribute('src','/api/site-admin/media/'+state.media[0].id);
+});
 
 it('usa o acesso existente sem criar outro formulário de login',async()=>{
  unauthorized=true;setup();expect(await screen.findByRole('heading',{name:'Acesso administrativo necessário'})).toBeInTheDocument();
@@ -117,7 +130,7 @@ it('gerencia produtos, logomarca neutra e links sem duplicar o portfólio',async
  const logo=new File([new Uint8Array([1,2,3])],'logo.png',{type:'image/png'});await userEvent.upload(screen.getByLabelText('Enviar Logomarca do produto'),logo);await screen.findByText(/Imagem enviada à biblioteca privada/);
  expect(within(screen.getByLabelText('Prévia da identidade do produto')).getByRole('img')).toHaveAttribute('src','/api/site-admin/media/00000000-0000-4000-8000-000000000001');
  await userEvent.click(screen.getByRole('button',{name:'Adicionar plataforma ou link'}));await userEvent.type(screen.getByLabelText('Endereço oficial de acesso ou download'),'https://example.invalid/app');await userEvent.type(screen.getByLabelText('Página de origem oficial'),'https://example.invalid/');
- await userEvent.click(screen.getByRole('button',{name:'Salvar rascunho'}));await screen.findByText('Rascunho salvo com sucesso. Para exibir uma campanha na Home, use Publicar agora ou Agendar publicação.');
+ await userEvent.click(screen.getByRole('button',{name:'Salvar rascunho'}));await screen.findByText(/Rascunho salvo com sucesso/);
  expect(state.draft.products[0]).toMatchObject({name:'Produto fictício',projectRef:'artran',buttonLabel:'Conhecer',logoMediaId:'00000000-0000-4000-8000-000000000001'});
  await module('Central de downloads');expect(await screen.findByText(/Upload de executáveis\/APKs é pendência específica/)).toBeInTheDocument();expect(state.draft.products).toHaveLength(1);
 });

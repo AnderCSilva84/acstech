@@ -3,6 +3,7 @@ export interface SiteAdminState {
   draft: SiteContent; draftRevision: string; media: CommercialMedia[];
   releases: SiteControl['releases']; active: string | null; hasDraftChanges: boolean;
   publishedBanners?:SiteBanner[];
+  publishedProducts?:SiteContent['products'];
 }
 export class SiteAdminError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -26,6 +27,7 @@ export const siteAdminApi={
   removeMedia:(id:string,etag:string)=>request(`media/${id}`,{method:'DELETE',headers:{'if-match':etag}}),
   preview:(includeInactive=false)=>request<{content:SiteContent}>(`preview${includeInactive?'?includeInactive=true':''}`),
   publish:(etag:string)=>request('publish',{method:'POST',headers:{'if-match':etag}}),
+  publishProducts:(etag:string)=>request('products',{method:'POST',headers:{'if-match':etag}}),
   campaign:(bannerId:string,action:'publish'|'schedule'|'deactivate',etag:string)=>request('campaign',{method:'POST',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify({bannerId,action})}),
   unpublish:(etag:string)=>request('unpublish',{method:'POST',headers:{'if-match':etag}}),
   rollback:(releaseId:string,etag:string)=>request('rollback',{method:'POST',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify({releaseId})}),

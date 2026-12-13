@@ -14,6 +14,11 @@ const published=():SiteContent=>({...fallbackPublicContent(),banners:[banner('ca
 let content:SiteContent,unavailable:boolean,fetchMock:ReturnType<typeof vi.fn>;
 beforeEach(()=>{sessionStorage.clear();content=published();unavailable=false;fetchMock=vi.fn(async()=>{const used=new Set([...content.banners.flatMap(b=>[b.desktopMediaId,b.mobileMediaId,b.posterMediaId]),...content.products.flatMap(p=>[p.logoMediaId,p.promoMediaId])]);return unavailable?new Response('{}',{status:503}):new Response(JSON.stringify({content,assets:Object.fromEntries(Object.entries(assets).filter(([id])=>used.has(id)))}),{headers:{etag:'"public"','x-site-server-time':new Date().toISOString()}});});vi.stubGlobal('fetch',fetchMock);});
 afterEach(()=>{cleanup();vi.useRealTimers();vi.unstubAllGlobals();sessionStorage.clear();});
+it('exibe logo e imagem promocional publicados na Home e na central sem usar midias privadas',async()=>{
+ content.products[0].promoMediaId=mobile;render(<MemoryRouter><Home/></MemoryRouter>);await screen.findByRole('heading',{name:'Campanha PÚBLICA'});
+ const center=screen.getByRole('region',{name:/Soluções ACS/});expect(within(center).getByRole('img',{name:'Logomarca de Produto PÚBLICO'})).toHaveAttribute('src','/api/site-media/'+image);expect(within(center).getByRole('img',{name:'Imagem promocional de Produto PÚBLICO'})).toHaveAttribute('src','/api/site-media/'+mobile);
+ expect(document.querySelector('[src*="/site-admin/"]')).toBeNull();
+});
 it('renderiza a sequência da Home, banner antes da apresentação, cases e identidade individual',async()=>{
  const view=render(<MemoryRouter><Home/></MemoryRouter>);await screen.findByRole('heading',{name:'Campanha PÚBLICA'});
  const actual=[...view.container.querySelectorAll('[data-home-section]')].map(node=>node.getAttribute('data-home-section'));expect(actual).toEqual(['institutional','solutions','featured','portfolio','downloads','methodology','about','faq','contact']);

@@ -9,7 +9,7 @@ export function ProductEditor({value,media,projects,downloadsOnly,onChange,onUpl
  const name=value.name||project?.name||'Produto sem nome';
  function updateDistribution(id:string,change:Partial<SiteDistribution>){onChange({distributions:value.distributions.map(item=>item.id===id?{...item,...change}:item)});}
  return <div className="site-editor"><h2>{downloadsOnly?'Links e distribuições':'Editar produto'}</h2>
- {!downloadsOnly&&<><div className="site-field-grid">
+ <div className="site-field-grid">
  <label>Referência ao portfólio<select value={value.projectRef||''} onChange={event=>onChange({projectRef:event.target.value||undefined})}><option value="">Produto independente</option>{projects.map(item=><option key={item.slug} value={item.slug}>{item.name}</option>)}</select></label>
  <label>Nome comercial do produto<input required={!value.projectRef} maxLength={100} value={value.name||''} placeholder={project?.name||'Nome do produto'} onChange={event=>onChange({name:event.target.value||undefined})}/></label>
  <label className="site-wide">Descrição comercial<textarea maxLength={600} rows={3} value={value.description||''} placeholder={project?.summary||'Descrição do produto'} onChange={event=>onChange({description:event.target.value||undefined})}/></label>
@@ -18,7 +18,7 @@ export function ProductEditor({value,media,projects,downloadsOnly,onChange,onUpl
  </div><p className="site-help">Ao vincular um projeto, nome e descrição vazios são herdados do portfólio na publicação. Não há outro cadastro de portfólio aqui.</p>
  <div className="site-media-grid"><MediaField label="Logomarca do produto" value={value.logoMediaId} media={media} purpose="logo" onChange={id=>onChange({logoMediaId:id})} onUpload={onUpload}/><MediaField label="Imagem promocional" value={value.promoMediaId} media={media} purpose="banner" onChange={id=>onChange({promoMediaId:id})} onUpload={onUpload}/></div>
  <aside className="site-product-identity" aria-label="Prévia da identidade do produto">{value.logoMediaId?<img src={`/api/site-admin/media/${value.logoMediaId}`} alt={`Logomarca de ${name}`}/>:<span className="site-media-placeholder"><Package aria-hidden="true"/>Sem logomarca oficial</span>}<div><strong>{name}</strong><p>{value.description||project?.summary||'Descrição ainda não informada.'}</p><span>{value.buttonLabel||'Acessar'} <ExternalLink size={14} aria-hidden="true"/></span></div></aside>
- <ScheduleFields value={value} onChange={onChange}/></>}
+ <ScheduleFields value={value} onChange={onChange}/>
  <section className="site-distributions"><h3>Plataformas e links de {name}</h3><p className="site-help">Gerenciamento de metadados e URLs oficiais. O upload de instaladores Windows e APKs não está implementado. Nenhum arquivo executável é enviado por este formulário.</p>
  {value.distributions.map(distribution=><fieldset key={distribution.id} className="site-distribution"><legend>Distribuição</legend><div className="site-field-grid">
  <label>Plataforma<select value={distribution.platform} onChange={event=>updateDistribution(distribution.id,{platform:event.target.value as SiteDistribution['platform']})}>{Object.entries(platformNames).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>

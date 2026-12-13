@@ -86,20 +86,38 @@ function jpeg(b: Buffer) {
 }
 function webp(b: Buffer) {
   if (b.readUInt32LE(4)+8!==b.length) fail('Tamanho WebP inválido.',422);
-  let at=12, width=0, height=0, image=false;
+  let at=12, width=0, height=0, image=false,animated=false,animationHeader=false,frames=0,duration=0,pixels=0;
   while(at<b.length){
     if(at+8>b.length)fail('WebP truncado.',422);
     const type=b.toString('ascii',at,at+4), size=b.readUInt32LE(at+4), start=at+8, end=start+size;
     if(end>b.length)fail('WebP truncado.',422);
     if(type==='VP8X'){
-      if(size!==10 || (b[start]&2))fail('WebP animado não habilitado; utilize GIF validado.',422);
+      if(size!==10||width)fail('Cabeçalho WebP inválido.',422);
+      animated=!!(b[start]&2);
       width=b.readUIntLE(start+4,3)+1;height=b.readUIntLE(start+7,3)+1;
+      dimensions(width,height);
+    }else if(type==='ANIM'){
+      if(!animated||animationHeader||size!==6)fail('Controle WebP animado inválido.',422);
+      animationHeader=true;
+    }else if(type==='ANMF'){
+      if(!animated||!animationHeader||size<24)fail('Quadro WebP animado inválido.',422);
+      const x=b.readUIntLE(start,3)*2,y=b.readUIntLE(start+3,3)*2,w=b.readUIntLE(start+6,3)+1,h=b.readUIntLE(start+9,3)+1;
+      if(x+w>width||y+h>height||(b[start+15]&0xfc))fail('Quadro WebP fora dos limites.',422);
+      const frame=b.subarray(start+16,end),wrapped=Buffer.alloc(12+frame.length);wrapped.write('RIFF');wrapped.writeUInt32LE(wrapped.length-8,4);wrapped.write('WEBP',8);frame.copy(wrapped,12);
+      // ANMF contains one static frame, never recursively nested animations.
+      if(!['VP8 ','VP8L','ALPH'].includes(frame.toString('ascii',0,4)))fail('Quadro WebP não estático.',422);
+      const decoded=webp(wrapped);if(decoded.width!==w||decoded.height!==h||decoded.animated)fail('Dimensões WebP inconsistentes.',422);
+      frames++;duration+=Math.max(20,b.readUIntLE(start+12,3));pixels+=w*h;
+      if(frames>150||duration>15000||pixels>32_000_000)fail('WebP animado limitado a 150 quadros, 15 segundos e 32 milhões de pixels acumulados.',422);
+      image=true;
     }else if(type==='VP8 '){
+      if(animated)fail('WebP animado exige quadros ANMF.',422);
       if(size<10 || (b[start]&1)!==0 || b.toString('hex',start+3,start+6)!=='9d012a')fail('Quadro WebP inválido.',422);
       const w=b.readUInt16LE(start+6)&0x3fff,h=b.readUInt16LE(start+8)&0x3fff;
       if(width&&(width!==w||height!==h))fail('Dimensões WebP inconsistentes.',422);
       width=w;height=h;image=true;
     }else if(type==='VP8L'){
+      if(animated)fail('WebP animado exige quadros ANMF.',422);
       if(size<5||b[start]!==0x2f)fail('Quadro WebP inválido.',422);
       const bits=b.readUInt32LE(start+1),w=(bits&0x3fff)+1,h=((bits>>>14)&0x3fff)+1;
       if(bits>>>29 || (width&&(width!==w||height!==h)))fail('Quadro WebP inconsistente.',422);
@@ -108,7 +126,7 @@ function webp(b: Buffer) {
     at=end+(size%2);
   }
   if(at!==b.length||!image)fail('WebP incompleto.',422);
-  return dimensions(width,height);
+  return {...dimensions(width,height),...(animated?{animated:true}:{})};
 }
 function gif(b: Buffer) {
   if(b.length>1024*1024||b.length<14)fail('GIF excede 1 MiB ou está truncado.',413);
@@ -136,7 +154,7 @@ function gif(b: Buffer) {
 export function inspectImage(bytes: Uint8Array, declaredType: string, purpose: 'logo'|'banner') {
   const b=Buffer.from(bytes);
   if(b.length>(purpose==='logo'?256*1024:IMAGE_LIMIT)||b.length<12)fail('Tamanho de imagem inválido.',413);
-  let contentType: string, shape: {width:number;height:number};
+  let contentType: string, shape: {width:number;height:number;animated?:boolean};
   if(b.subarray(0,8).toString('hex')==='89504e470d0a1a0a'){contentType='image/png';shape=png(b);}
   else if(b[0]===0xff&&b[1]===0xd8){contentType='image/jpeg';shape=jpeg(b);}
   else if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP'){contentType='image/webp';shape=webp(b);}

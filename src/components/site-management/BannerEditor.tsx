@@ -16,7 +16,7 @@ export function BannerEditor({value,media,onChange,onUpload}:{value:SiteBanner;m
  <label>Enquadramento<select value={value.fit} onChange={event=>onChange({fit:event.target.value as SiteBanner['fit']})}><option value="cover">Preencher (cover)</option><option value="contain">Preservar arte inteira</option></select></label>
  </div>
  <p className="site-help">{value.kind==='art'?'Arte desktop obrigatória. A versão mobile é opcional.':'A mídia é opcional no banner estruturado.'} Recomendações: desktop 1920×640; mobile 750×900. As imagens permanecem privadas até publicar uma campanha vigente.</p>
- <div className="site-media-grid"><MediaField label="Arte desktop" value={value.desktopMediaId} media={media} purpose="banner" onChange={id=>onChange({desktopMediaId:id})} onUpload={onUpload}/><MediaField label="Arte mobile" value={value.mobileMediaId} media={media} purpose="banner" onChange={id=>onChange({mobileMediaId:id})} onUpload={onUpload}/></div>
+ <div className="site-media-grid"><MediaField label="Arte desktop" value={value.desktopMediaId} media={media} purpose="banner" allowVideo onChange={id=>onChange({desktopMediaId:id})} onUpload={onUpload}/><MediaField label="Arte mobile" value={value.mobileMediaId} media={media} purpose="banner" allowVideo onChange={id=>onChange({mobileMediaId:id})} onUpload={onUpload}/><MediaField label="Imagem estática de pausa" value={value.posterMediaId} media={media} purpose="banner" staticOnly onChange={id=>onChange({posterMediaId:id})} onUpload={onUpload}/></div>
  <ScheduleFields value={value} onChange={onChange} showActivation={false}/>
  </div>;
 }
