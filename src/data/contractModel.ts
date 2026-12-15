@@ -1,7 +1,7 @@
 export type FinancialRecord=Record<string,unknown>;
 export interface Contract {id:string;clientId:string;establishmentId:string;system:string;plan?:string;amount:number;startsAt:string;firstDue:string;mode:'fixed'|'recurring';count:number|null;status:'active'|'inactive';rates:{effective:string;amount:number}[];history:ContractHistory[]}
 export interface ContractHistory {operationId:string;at:string;actor:string;reason:string;effective:string;oldAmount:number|null;newAmount:number;difference:number;oldCount:number|null;newCount:number|null;changed:string[];created:string[];linked:string[];preserved:{id:string;reason:string}[];details?:{id:string;description:string;dueDate:string;previousAmount:number|null;nextAmount:number;outcome:string}[]}
-export interface ContractLedger {schema:1;revision:number;records:Record<string,FinancialRecord>;contracts:Contract[];completed:Record<string,string>;establishments?:{id:string;name:string;system:string;url:string}[]}
+export interface ContractLedger {schema:1;revision:number;records:Record<string,FinancialRecord>;contracts:Contract[];completed:Record<string,string>;excludedCharges?:Record<string,{clientId:string;contractId?:string;dueDate:string;at:string;reason:string}>;establishments?:{id:string;name:string;system:string;url:string}[]}
 export interface ContractCommand {operationId:string;action:'create'|'edit'|'link'|'generate';contractId?:string;clientId:string;establishmentId:string;system:string;plan?:string;amount:number;startsAt:string;firstDue:string;mode:'fixed'|'recurring';count:number|null;effective:string;includeCurrent:boolean;changeAmount?:boolean;legacy?:boolean;reason:string;linkIds?:string[];horizon?:number}
 export class ContractError extends Error {constructor(public status:number,message:string){super(message);}}
 const reject=(message:string,status=400):never=>{throw new ContractError(status,message);};
@@ -22,6 +22,7 @@ export function contractSummary(state:ContractLedger,c:Contract,today:string){
  if(c.count!==null)for(let i=0;i<c.count;i++){
   const due=contractDue(c.firstDue,i),existing=charges.filter(q=>String(q.dueDate).slice(0,7)===due.slice(0,7));
   if(existing.length>1){ambiguous++;total=null;continue;}
+  if(!existing.length&&Object.values(state.excludedCharges||{}).some(q=>q.clientId===c.clientId&&q.contractId===c.id&&q.dueDate.slice(0,7)===due.slice(0,7)))continue;
   if(!existing.length&&due<today){missingHistorical++;total=null;continue;}
   const amount=existing.length?existing[0].amount:contractRate(c,due);
   if(!Number.isSafeInteger(amount)||Number(amount)<=0||(existing.length&&!['paid','pending','overdue'].includes(String(existing[0].status)))){total=null;continue;}
@@ -91,7 +92,9 @@ export function planContract(state:ContractLedger,cmd:ContractCommand,today:stri
   const linked=charges().filter(([,q])=>q.contractId===contract.id),months=new Set(linked.map(([,q])=>String(q.dueDate).slice(0,7)));
   for(let index=0;index<(cmd.legacy&&cmd.action==='create'?0:limit);index++){
    const dueDate=contractDue(contract.firstDue,index);if(dueDate<today||months.has(dueDate.slice(0,7))||(previous&&!cmd.includeCurrent&&dueDate.slice(0,7)<=today.slice(0,7)))continue;
-   const id=contract.id+'-'+dueDate.slice(0,7),key=`charges/${contract.clientId}/${id}`;if(records[key])reject('Conflito de identidade de parcela.',409);
+   const id=contract.id+'-'+dueDate.slice(0,7),key=`charges/${contract.clientId}/${id}`;
+   if(state.excludedCharges?.[id]||Object.values(state.excludedCharges||{}).some(q=>q.clientId===contract.clientId&&q.contractId===contract.id&&q.dueDate.slice(0,7)===dueDate.slice(0,7)))continue;
+   if(records[key])reject('Conflito de identidade de parcela.',409);
    records[key]={id,clientId:contract.clientId,contractId:contract.id,establishmentId:contract.establishmentId,installment:index+1,description:`Mensalidade ${contract.system} ${String(index+1).padStart(2,'0')}${contract.count?'/'+contract.count:''}`,amount:contractRate(contract,dueDate),dueDate,status:'pending',createdAt:at,checkoutState:'none',category:'product'};records['charge-index/'+id]={clientId:contract.clientId};history.created.push(id);months.add(dueDate.slice(0,7));
   }
  }

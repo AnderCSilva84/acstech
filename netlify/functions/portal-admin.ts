@@ -1,3 +1,4 @@
+import {deletionAssessment,applyChargeAdministration,type DeletionLedger} from './_shared/charge-deletion';
 import {financialHandler,financialRuntime} from './_shared/financial-runtime';
 import {financialFailure} from './_shared/financial-repository';
 import {validEmail} from './_shared/notices';
@@ -94,7 +95,9 @@ export default financialHandler(async(req:Request)=>{
  if(!await adminAllowed(req))return json({error:'Acesso negado.'},401);
  if(!['GET','HEAD'].includes(req.method)&&req.headers.get('origin')!==new URL(req.url).origin)return json({error:'Origem recusada.'},403);
  const body=['POST','DELETE'].includes(req.method)?await req.clone().json():null;
- if(req.method==='DELETE'&&['client','charge'].includes(body?.type))return json({error:'Exclusao financeira bloqueada para preservar registros e contratos.'},409);
+ if(req.method==='GET'&&new URL(req.url).searchParams.has('chargeId')){const url=new URL(req.url),clientId=url.searchParams.get('clientId')||'',id=url.searchParams.get('chargeId')||'',entry=await financialRuntime().repo.read(clientId);if(!entry.adopted)return json({error:'Cliente ainda n?o adotado.'},503);const state=entry.state as DeletionLedger;return json({...deletionAssessment(state,clientId,id),history:(state.administrativeHistory||[]).filter(h=>h.chargeId===id)});}
+ if((req.method==='DELETE'&&body?.type==='charge')||(req.method==='POST'&&body?.action==='review-checkout')){if(typeof body.clientId!=='string'||typeof body.id!=='string'||!Number.isSafeInteger(body.revision))return json({error:'Cliente, cobran?a e revis?o obrigat?rios.'},400);return financialRuntime().repo.transaction(body.clientId,async state=>json(applyChargeAdministration(state as DeletionLedger,body.clientId,body.id,body)),body.revision);}
+ if(req.method==='DELETE'&&['client'].includes(body?.type))return json({error:'Exclusao financeira bloqueada para preservar registros e contratos.'},409);
  if(req.method==='POST'&&['payment','charge-category','charge'].includes(body?.action))return financialRuntime().repo.transaction(body.clientId,()=>handleAdmin(req));
  if(req.method==='POST'&&body?.action==='client'&&body.id&&(await store.get(`clients/id-${body.id}`,{type:'json'})))return financialRuntime().repo.transaction(body.id,async state=>{const response=await handleAdmin(req);if(response.ok)state.establishments=(await response.clone().json()).establishments;return response;});
  return handleAdmin(req);

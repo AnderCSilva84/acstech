@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
 import {
   ArrowLeft,
   Building2,
@@ -63,6 +63,7 @@ export default function AdminClients() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Client | null>(null);
   const [settling, setSettling] = useState<Charge | null>(null);
+  const deletionBusy=useRef(false);
   const [saving, setSaving] = useState(false);
   async function settle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -250,6 +251,22 @@ export default function AdminClients() {
     id: string,
     clientId?: string,
   ) {
+    if(type==='charge'&&clientId){
+      if(deletionBusy.current)return;deletionBusy.current=true;setError('');setMessage('Conferindo elegibilidade...');
+      try{
+        const response=await fetch('/api/portal/admin?clientId='+encodeURIComponent(clientId)+'&chargeId='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'});let assessment=await response.json();if(!response.ok)throw Error(assessment.error||'Falha ao conferir a mensalidade.');
+        if(!assessment.eligible){
+          if(!assessment.reviewable)throw Error(assessment.reasons.join(' '));
+          if(!window.confirm('Checkout desconhecido: consulte esta mensalidade no painel ou suporte InfinitePay. Confirme que nao existe link ativo, pendente ou pagamento. A falta de registro local nao basta. Voce concluiu essa conferencia individual?'))return;
+          const evidence=window.prompt('Informe protocolo, data e resultado da conferencia oficial (minimo 15 caracteres). Sem credenciais.');if(!evidence)return;
+          if(!window.confirm('Registrar conferencia individual? Esta declaracao nao invalida links no provedor. A exclusao exigira outra confirmacao.'))return;
+          const reviewed=await fetch('/api/portal/admin',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({action:'review-checkout',clientId,id,revision:assessment.revision,operationId:crypto.randomUUID(),confirmed:true,providerVerified:true,evidence,reason:'Conferencia individual de checkout legado'})}),result=await reviewed.json();if(!reviewed.ok)throw Error(result.error||'Conferencia nao confirmada.');const refreshed=await fetch('/api/portal/admin?clientId='+encodeURIComponent(clientId)+'&chargeId='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store'});assessment=await refreshed.json();if(!refreshed.ok||!assessment.eligible)throw Error(assessment.error||assessment.reasons?.join(' ')||'Confira novamente antes de excluir.');
+        }
+        const reason=window.prompt('Motivo da exclusao (minimo 5 caracteres):');if(!reason)return;
+        if(!window.confirm('Excluir somente esta mensalidade? '+assessment.charge.description+' ? R$ '+(assessment.charge.amount/100).toFixed(2)+' ? vencimento '+assessment.charge.dueDate+'. Historico e impedimento de regeneracao serao registrados.'))return;
+        setMessage('Excluindo mensalidade...');const removed=await fetch('/api/portal/admin',{method:'DELETE',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({type:'charge',clientId,id,revision:assessment.revision,operationId:crypto.randomUUID(),confirmed:true,reason})}),result=await removed.json();if(!removed.ok)throw Error(result.error||'Exclusao nao confirmada.');setMessage('Mensalidade excluida; historico e impedimento de regeneracao preservados.');await load();
+      }catch(e){setError(e instanceof Error?e.message:'Falha ao processar a exclusao.');}finally{deletionBusy.current=false;setMessage(current=>/^(Conferindo|Excluindo)/.test(current)?'':current);}return;
+    }
     const labels = {
       client: "este cliente e todos os dados vinculados",
       charge: "esta cobrança",

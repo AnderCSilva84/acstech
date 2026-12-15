@@ -6,7 +6,7 @@ const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza',ye
 export default financialHandler(async req=>{
  if(!await adminAllowed(req))return json({error:'Acesso administrativo necessário.'},401);
  const repo=financialRuntime().repo;
- if(req.method==='GET'){const clients=await listJSON<Client>('clients/id-'),states=await Promise.all(clients.map(c=>repo.read(c.id)));return json({revision:0,contracts:states.flatMap(s=>s.state.contracts),charges:states.flatMap(s=>Object.entries(s.state.records).filter(([key])=>key.startsWith('charges/')).map(([,q])=>q)),payments:states.flatMap(s=>Object.entries(s.state.records).filter(([key])=>key.startsWith('payments/')).map(([,p])=>p))},200,{'cache-control':'no-store'});}
+ if(req.method==='GET'){const clients=await listJSON<Client>('clients/id-'),states=await Promise.all(clients.map(c=>repo.read(c.id)));return json({revision:0,excludedCharges:Object.assign({},...states.map(s=>s.state.excludedCharges||{})),contracts:states.flatMap(s=>s.state.contracts),charges:states.flatMap(s=>Object.entries(s.state.records).filter(([key])=>key.startsWith('charges/')).map(([,q])=>q)),payments:states.flatMap(s=>Object.entries(s.state.records).filter(([key])=>key.startsWith('payments/')).map(([,p])=>p))},200,{'cache-control':'no-store'});}
  if(req.method!=='POST'||req.headers.get('origin')!==new URL(req.url).origin)return json({error:'Origem ou método recusado.'},403);
  const {command,preview,revision}=await req.json() as {command:ContractCommand;preview?:boolean;revision?:number};
  if(!command||typeof preview!=='boolean')return json({error:'Comando inválido.'},400);

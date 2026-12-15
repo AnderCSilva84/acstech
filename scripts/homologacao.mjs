@@ -27,7 +27,7 @@ function persistLegacy(){if(!legacyStorage)return Promise.resolve();const pendin
 const gate06c=process.argv.includes('--gate06c1')||maintenance;
 const gate051=process.argv.includes('--gate051');
 const gate04=process.argv.includes('--gate04')||gate051;
-const frontendRoot=r3?'../.local-recovery/mensalidades11-r3-build/static':maintenance?'../.local-recovery/mensalidades11-build/static':gate06c?(process.argv.includes('--midias')?'../.local-recovery/gate06c1-midias-build/static':'../.local-recovery/gate06c1-build/static'):gate051?'.gate051-dist':gate04?'.gate04-dist':process.argv.includes('--gate03')?'.gate03-dist':'dist';
+const frontendRoot=process.argv.includes('--hotfix01-r1')?'../.local-recovery/hotfix01-r1-build/static':process.argv.includes('--hotfix01')?'../.local-recovery/hotfix01-build/static':r3?'../.local-recovery/mensalidades11-r3-build/static':maintenance?'../.local-recovery/mensalidades11-build/static':gate06c?(process.argv.includes('--midias')?'../.local-recovery/gate06c1-midias-build/static':'../.local-recovery/gate06c1-build/static'):gate051?'.gate051-dist':gate04?'.gate04-dist':process.argv.includes('--gate03')?'.gate03-dist':'dist';
 const simulatedDeploy={context:'dev',id:r3?'local-mensalidades11-r3':maintenance?'local-mensalidades11':gate06c?'local-homolog-gate06c1':gate04?'local-homolog-gate04':'local-homolog',published:false};
 const values = { PORTAL_SESSION_SECRET: randomBytes(32).toString('hex'), ADMIN_API_SECRET: randomBytes(32).toString('hex'), ADMIN_LOGIN_PIN: '654321', INFINITEPAY_HANDLE: 'homologacao-ficticia', PUBLIC_CHECKOUT_ENABLED: 'true', EMAIL_NOTIFICATIONS_ENABLED: 'false', PAYMENT_REMINDERS_ENABLED: 'false' };
 // Preserve the existing signed session lifetime across local simulator restarts.

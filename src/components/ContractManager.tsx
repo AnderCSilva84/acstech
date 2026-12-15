@@ -3,12 +3,12 @@ import type {BusinessClient} from '../data/businessMetrics';
 import {businessDay,businessMoney as money} from '../data/businessMetrics';
 import {contractRate,contractPeriod,contractSummary,planContract,type Contract,type ContractCommand,type ContractHistory,type ContractLedger,type FinancialRecord} from '../data/contractModel';
 import '../styles/contract-manager.css';
-type State={revision:number;contracts:Contract[];charges:FinancialRecord[];payments?:FinancialRecord[]};
+type State={excludedCharges?:ContractLedger['excludedCharges'];revision:number;contracts:Contract[];charges:FinancialRecord[];payments?:FinancialRecord[]};
 type Summary=ReturnType<typeof contractSummary>;
 type Preview={revision:number;history:ContractHistory;contract:Contract;summary?:Summary;beforeSummary?:Summary|null};
 const date=(v:string|null|undefined)=>v?v.split('-').reverse().join('/'):'Não se aplica';
 const total=(v:number|null|undefined)=>v==null?'Não calculável com segurança':money(v);
-function ledgerOf(s:State,client:BusinessClient):ContractLedger{return {schema:1,revision:s.revision,contracts:s.contracts,completed:{},records:Object.fromEntries([[`clients/id-${client.id}`,client],...s.charges.map(q=>[`charges/${q.clientId}/${q.id}`,q]),...(s.payments||[]).map((p,i)=>[`payments/${p.clientId}/${p.id||i}`,p])])};}
+function ledgerOf(s:State,client:BusinessClient):ContractLedger{return {schema:1,excludedCharges:s.excludedCharges,revision:s.revision,contracts:s.contracts,completed:{},records:Object.fromEntries([[`clients/id-${client.id}`,client],...s.charges.map(q=>[`charges/${q.clientId}/${q.id}`,q]),...(s.payments||[]).map((p,i)=>[`payments/${p.clientId}/${p.id||i}`,p])])};}
 function ImpactDetails({value}:{value:ContractHistory}){return <details className="contract-details"><summary>Ver mensalidades e motivos de preservação</summary><div className="contract-detail-list">{value.details?.map(q=><article key={q.id}><strong>{q.description}</strong><small>{q.id} · {date(q.dueDate)}</small><p>{q.previousAmount===null?'Nova':money(q.previousAmount)} → {money(q.nextAmount)}</p><span>{q.outcome}</span></article>)}</div></details>;}
 function Stats({items}:{items:[string,string][]}){return <dl className="contract-stats">{items.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;}
 function parseMoney(raw:string){const v=raw.trim().replace(',','.');return /^\d{1,7}(\.\d{1,2})?$/.test(v)?Math.round(Number(v)*100):NaN;}
