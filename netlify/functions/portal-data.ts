@@ -1,7 +1,8 @@
+import {financialHandler} from './_shared/financial-runtime';
 import type { Config } from '@netlify/functions';
 import { authenticate,json,listJSON,store,type Charge,type Client,type ServiceRequest } from './_shared/core';
 
-export default async(req:Request)=>{
+export default financialHandler(async (req:Request)=>{
   const user=await authenticate(req); if(!user)return json({error:'Sessão inválida.'},401);
   if(req.method==='GET'){
     const [charges,requests,client,payments]=await Promise.all([
@@ -18,5 +19,5 @@ export default async(req:Request)=>{
     await store.setJSON(`requests/${user.sub}/${item.id}`,item); return json(item,201);
   }
   return json({error:'Método não permitido'},405);
-};
+});
 export const config:Config={path:'/api/portal/data'};

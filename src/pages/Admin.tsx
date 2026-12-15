@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Check, LogOut, Pencil, Plus, Save, ShieldCheck, Trash2, X } from 'lucide-react';
 import { getProjects, saveProjects, useProjects } from '../data/projectStore';
 import type { Project, ProjectStatus } from '../types/project';
@@ -16,12 +16,14 @@ export default function Admin({projectsOnly=false,module='overview'}:{projectsOn
   const [editing,setEditing] = useState<Project|null>(null);
   const [notice,setNotice] = useState('');
   const [signingIn,setSigningIn]=useState(false);
+  const [sessionAttempt,setSessionAttempt]=useState(0);
   const navigate=useNavigate();
   const [search]=useSearchParams();
   const returnTo=search.get('returnTo');
+  const onUnauthorized=useCallback(()=>setAuthenticated(false),[]);
   useEffect(()=>{if(authenticated&&returnTo==='/admin/site')navigate('/admin/site',{replace:true});},[authenticated,returnTo,navigate]);
 
-  useEffect(() => { let active=true;fetch('/api/portal/admin',{credentials:'same-origin',cache:'no-store'}).then(response=>{if(!active)return;if(!response.ok&&response.status!==401)setError('Não foi possível verificar a sessão do escritório. Tente entrar novamente.');setAuthenticated(response.ok);}).catch(()=>{if(active){setError('Não foi possível conectar ao escritório. Tente novamente.');setAuthenticated(false);}});return()=>{active=false;}; },[]);
+  useEffect(() => { let active=true;fetch('/api/portal/admin',{credentials:'same-origin',cache:'no-store'}).then(response=>{if(!active)return;if(!response.ok&&response.status!==401){setError('Não foi possível verificar a sessão do escritório. Tente novamente.');return;}setAuthenticated(response.ok);}).catch(()=>{if(active)setError('Não foi possível conectar ao escritório. Tente novamente.');});return()=>{active=false;}; },[sessionAttempt]);
 
   async function access(event:FormEvent<HTMLFormElement>) {
     event.preventDefault(); if(signingIn)return;setError('');
@@ -73,10 +75,10 @@ export default function Admin({projectsOnly=false,module='overview'}:{projectsOn
     } catch(error) { setError(error instanceof Error?error.message:'Não foi possível publicar o projeto.'); }
   }
 
-  if (authenticated===null) return <div className="page-loader">Verificando sessão…</div>;
+  if (authenticated===null) return error?<section className="admin-page"><p role="alert">{error}</p><button className="button" onClick={()=>{setError('');setSessionAttempt(n=>n+1);}}>Verificar sessão novamente</button></section>:<div className="page-loader">Verificando sessão…</div>;
   if (!authenticated) return <><Seo title="Área administrativa" description="Acesso administrativo ACS Tecnologia."/><section className="admin-login"><form onSubmit={access} className="admin-auth-card"><span className="admin-lock"><ShieldCheck/></span><span className="kicker">Área administrativa</span><h1>Acesse o escritório.</h1><p>Use o mesmo PIN administrativo de 6 dígitos da gestão de clientes.</p><label>PIN administrativo<input name="pin" autoFocus type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>{error&&<p className="form-error" role="alert">{error}</p>}<button className="button" type="submit" disabled={signingIn}>{signingIn?'Entrando…':'Entrar'} <ShieldCheck size={17}/></button></form></section></>;
 
-  if(!projectsOnly)return <><Seo title="ACS Business Manager" description="Central administrativa ACS Tecnologia."/><div className="bm-session-actions"><button type="button" className="button button-ghost" onClick={logout}><LogOut size={16}/>Sair do escritório</button></div><BusinessManager module={module} onUnauthorized={()=>setAuthenticated(false)}/></>;
+  if(!projectsOnly)return <><Seo title="ACS Business Manager" description="Central administrativa ACS Tecnologia."/><div className="bm-session-actions"><button type="button" className="button button-ghost" onClick={logout}><LogOut size={16}/>Sair do escritório</button></div><BusinessManager module={module} onUnauthorized={onUnauthorized}/></>;
 
   return <><Seo title="Gerenciar conteúdo" description="Painel administrativo ACS Tecnologia."/><section className="admin-page"><header className="admin-heading"><div><span className="kicker">Conteúdo do site</span><h1>Projetos</h1><p>Cadastre e atualize o portfólio publicado.</p></div><div className="admin-actions"><Link className="button button-ghost" to="/admin">Central administrativa</Link><Link className="button button-ghost" to="/admin/site">Gerenciamento do Site</Link><button className="button" onClick={()=>setEditing({...blank})}><Plus size={17}/> Novo projeto</button><button className="button button-ghost" onClick={logout}><LogOut size={17}/> Sair</button></div></header>{notice&&<div className="admin-notice"><Check size={17}/>{notice}<button aria-label="Fechar aviso" onClick={()=>setNotice('')}><X size={16}/></button></div>}<div className="admin-projects">{projects.map(project=><article key={project.slug}><i style={{background:project.tone}}/><div><small>{project.eyebrow}</small><h2>{project.name}</h2><p>{project.summary}</p></div><div className="admin-row-actions"><button className="icon-button" aria-label={`Editar ${project.name}`} onClick={()=>setEditing({...project})}><Pencil/></button><button className="icon-button danger" aria-label={`Excluir ${project.name}`} onClick={()=>remove(project.slug)}><Trash2/></button></div></article>)}</div></section>{editing&&<ProjectEditor project={editing} onClose={()=>setEditing(null)} onSave={persist}/>}</>;
 }

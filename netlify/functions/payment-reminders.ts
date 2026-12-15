@@ -1,3 +1,4 @@
+import {financialHandler} from './_shared/financial-runtime';
 import type { Config } from "@netlify/functions";
 import {
   adminAllowed,
@@ -16,7 +17,7 @@ type Attempt = {
   providerId?: string;
   reason?: string;
 };
-export default async (req: Request) => {
+export default financialHandler(async (req: Request) => {
   if (!(await adminAllowed(req))) return json({ error: "Acesso negado." }, 401);
   if (!["GET", "POST"].includes(req.method))
     return json({ error: "Método não permitido." }, 405);
@@ -138,5 +139,5 @@ export default async (req: Request) => {
     200,
     { "cache-control": "no-store" },
   );
-};
+});
 export const config: Config = { path: "/api/portal/payment-reminders" };

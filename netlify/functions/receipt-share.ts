@@ -1,3 +1,4 @@
+import {financialHandler} from './_shared/financial-runtime';
 import type { Config } from "@netlify/functions";
 import {
   adminAllowed,
@@ -8,7 +9,7 @@ import {
 } from "./_shared/core";
 import { receiptLink } from "./_shared/receipt-links";
 import { sendEmail, validEmail } from "./_shared/notices";
-export default async (req: Request) => {
+export default financialHandler(async (req: Request) => {
   if (!(await adminAllowed(req))) return json({ error: "Acesso negado." }, 401);
   if (req.method !== "POST")
     return json({ error: "Método não permitido." }, 405);
@@ -60,5 +61,5 @@ export default async (req: Request) => {
         );
   }
   return json({ url }, 200, { "cache-control": "no-store" });
-};
+});
 export const config: Config = { path: "/api/portal/receipt-share" };

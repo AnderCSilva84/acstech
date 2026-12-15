@@ -1,0 +1,4 @@
+.institutional-logo-defs{position:absolute;pointer-events:none;overflow:hidden}
+.institutional-logo{filter:none}
+:root[data-theme=dark] .institutional-logo{filter:var(--acs-logo-contrast);opacity:1}
+:root[data-theme=dark] .brand-logo-wrap{background:transparent;border-color:transparent}

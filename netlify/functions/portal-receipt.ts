@@ -1,3 +1,4 @@
+import {financialHandler} from './_shared/financial-runtime';
 import type { Config } from "@netlify/functions";
 import {
   adminAllowed,
@@ -26,7 +27,7 @@ const escape = (v: unknown) =>
         c
       ]!,
   );
-export default async (req: Request) => {
+export default financialHandler(async (req: Request) => {
   if (req.method !== "GET")
     return json({ error: "Método não permitido." }, 405);
   const params = new URL(req.url).searchParams;
@@ -90,5 +91,5 @@ export default async (req: Request) => {
       "x-content-type-options": "nosniff",
     },
   });
-};
+});
 export const config: Config = { path: "/api/portal/receipt" };

@@ -11,7 +11,9 @@ it('registra a baixa vinculada e remove o botão após atualizar',async()=>{
  await userEvent.click(await screen.findByRole('button',{name:'Abrir ficha de Ana'}));
  await userEvent.click(await screen.findByRole('button',{name:'Dar baixa'}));
  const dialog=screen.getByRole('dialog');
- await userEvent.selectOptions(within(dialog).getByLabelText('Forma de pagamento'),'PIX');
+ expect(within(dialog).getAllByRole('radio')).toHaveLength(5);
+ expect(within(dialog).getAllByRole('radio').every(radio=>!(radio as HTMLInputElement).checked)).toBe(true);
+ await userEvent.click(within(dialog).getByRole('radio',{name:'PIX'}));
  await userEvent.click(within(dialog).getByRole('button',{name:'Confirmar baixa'}));
  expect(await screen.findByText('Pagamento registrado e cobrança baixada.')).toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'Dar baixa'})).not.toBeInTheDocument();

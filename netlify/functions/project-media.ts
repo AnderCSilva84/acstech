@@ -1,9 +1,10 @@
 import type { Config, Context } from '@netlify/functions';
-import { adminAllowed, json, store } from './_shared/core';
+import { adminAllowed, json, projectStore } from './_shared/core';
 
 const allowed=new Set(['image/jpeg','image/png','image/webp','image/gif']);
 
 export default async function projectMedia(req:Request,context:Context) {
+  const store=projectStore(context);
   const id=context.params.id;
   if(req.method==='GET'&&id) {
     const key=`project-media/${id}`;

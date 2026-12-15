@@ -1,5 +1,8 @@
 import { ReceiptShare } from "./ReceiptShare";
+import '../styles/financial-alignment.css';
 import { PaymentReminders } from "./PaymentReminders";
+import {RecordPagination} from './RecordPagination';
+import {useRecordPage} from './useRecordPage';
 import { useState } from "react";
 import { ArrowLeft, CheckCircle2, ExternalLink, Trash2 } from "lucide-react";
 
@@ -116,6 +119,7 @@ export function ClientFinancialProfile({
         (order === "desc" ? -1 : 1) *
         (a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id)),
     );
+  const pagination=useRecordPage(rows,[client.id,tab,status,order].join(':'));
   const receipts = [
     ...received.map((p) => ({
       key: `p-${p.id}`,
@@ -300,7 +304,8 @@ export function ClientFinancialProfile({
                 aba Comprovantes.
               </p>
             )}
-            {rows.map((c) => (
+            <RecordPagination {...pagination}/>
+            {pagination.items.map((c) => (
               <article className="profile-record" key={c.id}>
                 <div>
                   <b>{c.description}</b>

@@ -1,0 +1,8 @@
+.client-financial-profile .profile-record{display:grid;grid-template-columns:minmax(180px,1fr) minmax(95px,120px) minmax(145px,180px) minmax(175px,220px);gap:16px;align-items:center}
+.client-financial-profile .profile-record>strong{text-align:right;font-variant-numeric:tabular-nums}
+.client-financial-profile .profile-record>.profile-actions{justify-content:flex-end;flex-wrap:nowrap}
+.client-financial-profile .profile-record .button{min-height:42px;justify-content:center;min-width:120px}
+.client-financial-profile .profile-record .icon-button{width:42px;height:42px;flex:0 0 42px}
+.client-financial-profile .profile-record select{height:42px;width:100%}
+@media(max-width:1100px){.client-financial-profile .profile-record{grid-template-columns:minmax(160px,1fr) 110px}.client-financial-profile .profile-record>label{max-width:none}.client-financial-profile .profile-record>.profile-actions{width:auto}}
+@media(max-width:520px){.client-financial-profile .profile-record{grid-template-columns:1fr}.client-financial-profile .profile-record>strong{text-align:left}.client-financial-profile .profile-record>.profile-actions{justify-content:flex-start}}

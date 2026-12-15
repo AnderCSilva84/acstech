@@ -18,6 +18,7 @@ import {
   type ProfilePayment,
 } from "../components/ClientFinancialProfile";
 import { Seo } from "../components/Seo";
+import {PaymentSettlementDialog} from "../components/PaymentSettlementDialog";
 
 type Establishment = { id: string; name: string; system: string; url: string };
 type Client = {
@@ -46,11 +47,6 @@ type RequestItem = {
   status: string;
   createdAt: string;
 };
-const money = (cents: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
-    cents / 100,
-  );
-
 export default function AdminClients() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -110,7 +106,8 @@ export default function AdminClients() {
         credentials: "same-origin",
       });
       if (!response.ok) {
-        setAuthenticated(false);
+        if(response.status===401)setAuthenticated(false);
+        else setError('Não foi possível consultar os dados. Sua sessão não foi encerrada; tente novamente.');
         return false;
       }
       const result = await response.json();
@@ -123,7 +120,7 @@ export default function AdminClients() {
       return true;
     } catch {
       setError("Não foi possível conectar ao servidor.");
-      setAuthenticated(false);
+      // A network error is not evidence of an expired server-side session.
       return false;
     }
   }, []);
@@ -288,7 +285,7 @@ export default function AdminClients() {
     clients.find((client) => client.id === id)?.name || "Cliente removido";
 
   if (authenticated === null)
-    return <div className="page-loader">Verificando sessão…</div>;
+    return error?<section className="admin-page"><p role="alert">{error}</p><button className="button" onClick={()=>{setError('');void load();}}>Verificar sessão novamente</button></section>:<div className="page-loader">Verificando sessão…</div>;
   if (!authenticated)
     return (
       <>
@@ -673,78 +670,7 @@ export default function AdminClients() {
           </div>
         )}
       </section>
-      {settling && (
-        <div className="editor-backdrop">
-          <form
-            className="project-editor"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Dar baixa na cobrança"
-            onSubmit={settle}
-          >
-            <header>
-              <h2>Dar baixa na cobrança</h2>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Fechar"
-                disabled={saving}
-                onClick={() => setSettling(null)}
-              >
-                ×
-              </button>
-            </header>
-            <p>
-              {clientName(settling.clientId)} · {settling.description} ·{" "}
-              {money(settling.amount)}
-            </p>
-            <label>
-              Data do pagamento
-              <input
-                name="paidAt"
-                type="date"
-                required
-                defaultValue={new Date(
-                  Date.now() - new Date().getTimezoneOffset() * 60000,
-                )
-                  .toISOString()
-                  .slice(0, 10)}
-              />
-            </label>
-            <label>
-              Forma de pagamento
-              <select name="method" required defaultValue="">
-                <option value="" disabled>
-                  Selecione
-                </option>
-                {["PIX", "Dinheiro", "Transferência", "Cartão", "Outro"].map(
-                  (method) => (
-                    <option key={method}>{method}</option>
-                  ),
-                )}
-              </select>
-            </label>
-            {error && (
-              <p role="alert" className="form-error">
-                {error}
-              </p>
-            )}
-            <footer>
-              <button
-                type="button"
-                className="button button-ghost"
-                disabled={saving}
-                onClick={() => setSettling(null)}
-              >
-                Cancelar
-              </button>
-              <button className="button" disabled={saving}>
-                {saving ? "Registrando…" : "Confirmar baixa"}
-              </button>
-            </footer>
-          </form>
-        </div>
-      )}
+      {settling && <PaymentSettlementDialog charge={settling} clientName={clientName(settling.clientId)} saving={saving} error={error} onClose={()=>setSettling(null)} onSubmit={settle}/>}
       {editing && (
         <ClientEditor
           client={editing}

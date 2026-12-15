@@ -1,5 +1,5 @@
 export interface BusinessClient {id:string;name:string;phone:string;active:boolean;establishments:{id:string;name:string;system:string;url:string}[]}
-export interface BusinessCharge {id:string;clientId:string;description:string;amount:number;dueDate:string;status:string;paidAt?:string}
+export interface BusinessCharge {id:string;clientId:string;description:string;amount:number;dueDate:string;status:string;paidAt?:string;contractId?:string}
 export interface BusinessPayment {id:string;clientId:string;chargeId?:string;amount:number;paidAt?:string;description:string;method?:string;status?:string}
 export interface BusinessRequest {id:string;clientId:string;title:string;details:string;status:string;createdAt:string}
 export interface BusinessData {clients:BusinessClient[];charges:BusinessCharge[];payments:BusinessPayment[];requests:BusinessRequest[]}
@@ -37,8 +37,9 @@ export function businessMetrics(data:BusinessData,month:string,today=businessDay
  const open=charges.reduce((sum,c)=>sum+balance(c),0),overdue=charges.filter(c=>c.dueDate<today).reduce((sum,c)=>sum+balance(c),0);
  // The current schema has no recurrence field. Only explicit descriptions can
  // identify monthly fees; never infer a contract from an arbitrary charge.
- const monthly=(c:BusinessCharge)=>/\bmensalidades?\b|\bmensal\b/i.test(c.description||'');
+ const monthly=(c:BusinessCharge)=>!!c.contractId||/\bmensalidades?\b|\bmensal\b/i.test(c.description||'');
  const monthlyOpen=charges.filter(c=>monthly(c)&&c.dueDate.startsWith(month)).reduce((sum,c)=>sum+balance(c),0);
+ const futureMonthlyOpen=charges.filter(c=>monthly(c)&&c.dueDate.slice(0,7)>month).reduce((sum,c)=>sum+balance(c),0);
  const priorOpen=charges.filter(c=>c.dueDate.slice(0,7)<month).reduce((sum,c)=>sum+balance(c),0);
  const unclassifiedMonthly=charges.filter(c=>!monthly(c)&&c.dueDate.startsWith(month)&&balance(c)>0).length;
  const rows=clients.map(client=>{
@@ -49,5 +50,5 @@ export function businessMetrics(data:BusinessData,month:string,today=businessDay
  const [year,m]=month.split('-').map(Number);
  const chart=Array.from({length:6},(_,index)=>{const date=new Date(Date.UTC(year,m-1-5+index,1));const period=date.toISOString().slice(0,7);return {period,forecast:forecast(period),received:received(period)};});
  const undated=receipts.filter(p=>!businessDay(p.paidAt||'')).reduce((sum,p)=>sum+p.amount,0);
- return {rows,chart,forecast:forecast(month),received:received(month),open,monthlyOpen,priorOpen,unclassifiedMonthly,overdue,active:active.length,adherent:active.length-delinquent,delinquent,delinquencyRate:active.length?delinquent/active.length:0,establishments:active.reduce((sum,row)=>sum+row.establishments.length,0),undated,unsupported:allCharges.filter(c=>!known.has(c.clientId)||!['pending','overdue','paid','cancelled','canceled','void'].includes(c.status)||!positive(c.amount)||!validDay(c.dueDate)).length,mrr:null,contracts:null};
+ return {rows,chart,forecast:forecast(month),received:received(month),open,monthlyOpen,futureMonthlyOpen,priorOpen,unclassifiedMonthly,overdue,active:active.length,adherent:active.length-delinquent,delinquent,delinquencyRate:active.length?delinquent/active.length:0,establishments:active.reduce((sum,row)=>sum+row.establishments.length,0),undated,unsupported:allCharges.filter(c=>!known.has(c.clientId)||!['pending','overdue','paid','cancelled','canceled','void'].includes(c.status)||!positive(c.amount)||!validDay(c.dueDate)).length,mrr:null,contracts:null};
 }

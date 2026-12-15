@@ -1,3 +1,4 @@
+import {financialHandler} from './_shared/financial-runtime';
 import type { Config } from "@netlify/functions";
 import { listJSON, store, type Charge, type Client } from "./_shared/core";
 import {
@@ -6,7 +7,7 @@ import {
   sendEmail,
   validEmail,
 } from "./_shared/notices";
-export default async () => {
+export default financialHandler(async () => {
   const configured = emailConfigured();
   const enabled =
     configured &&
@@ -100,5 +101,5 @@ export default async () => {
     configured,
     enabled,
   });
-};
+});
 export const config: Config = { schedule: "0 * * * *" };

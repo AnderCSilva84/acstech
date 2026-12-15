@@ -1,10 +1,11 @@
-import type { Config } from '@netlify/functions';
-import { adminAllowed, json, store } from './_shared/core';
+import type { Config,Context } from '@netlify/functions';
+import { adminAllowed, json, projectStore } from './_shared/core';
 import { isPublicPortfolioItem, publicProject } from '../../src/data/publicPortfolio';
 import { projects as bundledProjects } from '../../src/data/projects';
 import type { Project } from '../../src/types/project';
 
-export default async function projectsApi(req:Request) {
+export default async function projectsApi(req:Request,context:Context) {
+  const store=projectStore(context);
   if(req.method==='GET') {
     const internal=new URL(req.url).searchParams.get('view')==='admin';
     if(internal&&!await adminAllowed(req))return json({error:'Acesso administrativo necessário.'},401);

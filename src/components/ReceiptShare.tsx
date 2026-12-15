@@ -74,7 +74,7 @@ export function ReceiptShare({
     <>
       <button
         type="button"
-        className="button button-ghost button-small"
+        className="button button-small"
         onClick={() => void prepare()}
       >
         Compartilhar

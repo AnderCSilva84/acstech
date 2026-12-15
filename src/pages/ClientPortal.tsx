@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { PortalReceiptButton } from "../components/PortalReceiptButton";
 import { Seo } from "../components/Seo";
+import {RecordPagination} from '../components/RecordPagination';
+import {useRecordPage} from '../components/useRecordPage';
 type Charge = {
   id: string;
   description: string;
@@ -58,6 +60,7 @@ export default function ClientPortal() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
+  const pagination=useRecordPage(data?.charges||[],token);
   const load=useCallback(async(activeToken = token)=> {
     if (!activeToken) return;
     const response = await fetch("/api/portal/data", {
@@ -292,7 +295,8 @@ export default function ClientPortal() {
               </div>
             </header>
             <div className="charge-list">
-              {data?.charges.map((charge) => (
+              <RecordPagination {...pagination}/>
+              {pagination.items.map((charge) => (
                 <article key={charge.id}>
                   <span className={`charge-status ${charge.status}`}>
                     {charge.status === "paid" ? <CheckCircle2 /> : <Clock3 />}

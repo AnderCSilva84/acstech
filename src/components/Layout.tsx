@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ArrowUpRight, LockKeyhole, Menu, MessageCircle, Moon, Sun, UsersRound, X } from 'lucide-react';
+import {InstitutionalLogo} from './InstitutionalLogo';
 
 const nav = [['/','Início'],['/projetos','Projetos'],['/solucoes','Soluções'],['/sobre','Sobre'],['/contato','Contato'],['/cliente','Área do Cliente']];
 
 function Brand() {
   return <Link to="/" className="brand" aria-label="ACS Tecnologia, início">
-    <span className="brand-logo-wrap"><img className="brand-logo" src="/acs-informatica-logo.png" alt="ACS Tecnologia"/></span><span className="brand-wordmark">TECNOLOGIA</span>
+    <span className="brand-logo-wrap"><InstitutionalLogo className="brand-logo"/></span><span className="brand-wordmark">TECNOLOGIA</span>
   </Link>;
 }
 

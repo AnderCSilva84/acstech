@@ -1,4 +1,5 @@
 import { store, type Charge, type Client } from "./core";
+import {financialRuntime} from './financial-runtime';
 export const validEmail = (value: unknown): value is string =>
   typeof value === "string" &&
   value.length <= 254 &&
@@ -28,6 +29,7 @@ export async function sendEmail(
   message: string,
   url: string,
 ) {
+  if(financialRuntime().context.deploy.context!=='production')return false;
   if (!emailConfigured() || !client.active || !validEmail(client.email))
     return false;
   if (await store.get(`email-sent/${key}`, { type: "json" })) return true;

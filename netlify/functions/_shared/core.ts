@@ -1,10 +1,20 @@
 import { getStore } from '@netlify/blobs';
+import { financialRuntime,financialStoreNames } from './financial-runtime';
+import type {Context} from '@netlify/functions';
 
 export type Establishment = { id:string; name:string; system:string; url:string };
 export type Client = { id:string; name:string; email?:string; phone:string; personType:'pf'|'pj'; document:string; establishments:Establishment[]; pinHash:string; salt:string; active:boolean };
-export type Charge = { id:string; clientId:string; description:string; amount:number; dueDate:string; status:'pending'|'paid'|'overdue'; createdAt:string; category?:'product'|'service'; paidAt?:string; transactionNsu?:string; receiptUrl?:string; captureMethod?:string };
+export type Charge = { id:string; clientId:string; description:string; amount:number; dueDate:string; status:'pending'|'paid'|'overdue'; createdAt:string; category?:'product'|'service'; paidAt?:string; transactionNsu?:string; receiptUrl?:string; captureMethod?:string; checkoutState?:'none'|'reserved'|'issued'; checkoutAmount?:number; checkoutUrl?:string; checkoutOrder?:string; checkoutHistory?:unknown[] };
 export type ServiceRequest = { id:string; clientId:string; title:string; details:string; status:'received'|'reviewing'|'approved'|'completed'; createdAt:string };
-export const store = getStore({name:'acs-client-portal',consistency:'strong'});
+// Financial and client reads always resolve through the invocation's explicit context.
+export const store = {
+ get:async(key:string,options?:{type?:string})=>{void options;return financialRuntime().repo.view.get(key);},
+ list:async(options:{prefix:string})=>financialRuntime().repo.view.list(options),
+ setJSON:async(key:string,value:unknown)=>financialRuntime().repo.view.setJSON(key,value),
+ delete:async(key:string)=>financialRuntime().repo.view.delete(key),
+};
+// Project catalog is independent of financial records and retains its existing store.
+export const projectStore=(context:Context)=>getStore({name:financialStoreNames(context?.deploy).legacy,consistency:'strong'});
 export const json = (data:unknown,status=200,headers:Record<string,string>={}) => new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8',...headers}});
 export const normalizePhone=(value:string)=>value.replace(/\D/g,'');
 const encode=(data:Uint8Array|string)=>Buffer.from(data).toString('base64url');
